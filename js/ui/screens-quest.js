@@ -268,7 +268,9 @@ export async function runTales() {
       if (n > 0) await storyCards([{ who: 'lyra', t: `Bonne nouvelle : tu as déjà rallumé ${n} étoile${n > 1 ? 's' : ''}. Leurs récompenses t’attendent dans « La Couronne » !` }], { last: 'Voir la Couronne' }).then(() => go('quest'));
       else if (!q.seen.acts[1]) { await storyCards(ACTS[0].intro, { title: 'Acte I — L’Éveil', color: ACTS[0].color }); markSeen('act1'); }
     }
+    let told = 0;
     for (const { k, c } of pendingTales()) {
+      told++;
       await starPopup(k, c);
       if (c === 0) {
         const A = actOf(k);
@@ -281,7 +283,8 @@ export async function runTales() {
         await storyCards([{ who: 'archive', t: c === 1 ? 'Le Crépuscule est vaincu. Seule l’Éclipse reste à affronter : rallume la Couronne en Cauchemar.' : 'L’Éclipse elle-même s’incline. Tu es entré dans la légende des Allumeurs.' }], { title: CYCLES[c].name + ' accompli', color: CYCLES[c].color });
       }
     }
-    if (ui.current === 'quest') refresh();
+    // on ne rafraîchit que si une étoile vient d'être racontée (sinon : boucle infinie, la page remontait sans cesse)
+    if (told && ui.current === 'quest') refresh();
   } finally { running = false; }
 }
 

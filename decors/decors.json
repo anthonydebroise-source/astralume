@@ -1,0 +1,9 @@
+{
+  "themes": {
+    "nebula": { "image": "nebula.jpg", "teinte": 0.12 },
+    "swamp":  { "image": "swamp.jpg",  "teinte": 0.2 },
+    "reef":   { "image": "reef.jpg",   "teinte": 0.12 },
+    "hive":   { "image": "hive.jpg",   "teinte": 0.2 },
+    "spores": { "image": "spores.jpg", "teinte": 0.14 }
+  }
+}

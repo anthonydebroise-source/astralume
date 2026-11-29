@@ -59,7 +59,8 @@ export function makePalette(th, h) {
     neb1: hslHex(h, 95, 50), neb2: hslHex(h2, 95, 55), neb3: hslHex(h3, 85, 55),
     g0: hslHex(h, 42, 10), g1: hslHex(h, 48, 17), g2: hslHex(h2, 55, 27), g3: hslHex(h, 35, 6),
     liquid: hslHex(h2, 100, 58), deco: hslHex(h2, 95, 62), deco2: hslHex(h3, 95, 64),
-    enemy: hslHex(he, 82, 55), enemy2: hslHex((he + 150) % 360, 90, 62), eglow: hslHex(he, 100, 66), edark: hslHex(he, 70, 18),
+    // carapaces profondes (chitine, os, métal teinté) et néons vifs réservés aux lueurs : accordé aux décors peints
+    enemy: hslHex(he, 46, 37), enemy2: hslHex((he + 150) % 360, 58, 47), eglow: hslHex(he, 100, 64), edark: hslHex(he, 55, 12),
     accent: hslHex(h3, 100, 62),
     bullet: hslHex(bh, 100, 60), bullet2: hslHex((bh + 340) % 360, 100, 68),
   };

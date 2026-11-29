@@ -72,7 +72,14 @@ export function clearScreens() {
   ui.current = null; ui.widgets = []; ui.stack = [];
   root().querySelectorAll('.screen, .modal-back, .reveal').forEach((n) => n.remove());
 }
-export function refresh() { if (ui.current) show(ui.current, ui.params); }
+// rafraîchit l'écran courant en gardant la position de défilement (ex. « Récupérer » en bas d'une liste)
+export function refresh() {
+  if (!ui.current) return;
+  const sc = document.querySelector('#ui .scroll'), top = sc ? sc.scrollTop : 0;
+  show(ui.current, ui.params);
+  const sc2 = document.querySelector('#ui .scroll');
+  if (sc2 && top) sc2.scrollTop = top;
+}
 
 // ---------- Widgets canvas (dessinés dans le canvas sous le DOM) ----------
 export function widget(el, draw) { ui.widgets.push({ el, draw, t: 0 }); }

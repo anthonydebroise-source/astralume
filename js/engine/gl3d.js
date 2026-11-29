@@ -421,7 +421,7 @@ const RFS = `#version 300 es
 precision highp float;
 in vec2 vUV; out vec4 o;
 uniform sampler2D tC; uniform sampler2D tN; uniform sampler2D tM; uniform sampler2D tE;
-uniform vec3 uKey; uniform vec3 uKeyC; uniform vec3 uFill; uniform vec3 uFillC; uniform vec3 uRimC; uniform vec3 uSky; uniform vec3 uGround; uniform vec3 uHor; uniform float uExp; uniform float uEmi;
+uniform vec3 uKey; uniform vec3 uKeyC; uniform vec3 uFill; uniform vec3 uFillC; uniform vec3 uRimC; uniform vec3 uSky; uniform vec3 uGround; uniform vec3 uHor; uniform float uExp; uniform float uEmi; uniform vec3 uGrade;
 vec3 env(vec3 R, float rough) {
   float up = -R.y; // y vers le bas
   vec3 c = up > 0.0 ? mix(uHor, uSky, smoothstep(0.02, 0.85, up)) : mix(uHor * 0.5, uGround, smoothstep(0.0, 0.45, -up));
@@ -446,7 +446,9 @@ void main() {
   if (al >= 0.004) {
     vec3 N = normalize(nm.xyz * 2.0 - 1.0), V = vec3(0.0, 0.0, 1.0);
     float ao = nm.a, metal = m.r, rough = clamp(m.g, 0.04, 1.0), coat = m.b, sss = m.a;
-    vec3 base = pow(c.rgb, vec3(2.2)), F0 = mix(vec3(0.04), base, metal), diff = base * (1.0 - metal);
+    vec3 base = pow(c.rgb, vec3(2.2));
+    base = mix(vec3(dot(base, vec3(0.2126, 0.7152, 0.0722))), base, uGrade.x) * uGrade.y; // matière plus profonde, moins « bonbon »
+    vec3 F0 = mix(vec3(0.04), base, metal), diff = base * (1.0 - metal);
     float ndv = max(dot(N, V), 0.001);
     for (int i = 0; i < 2; i++) {
       vec3 L = i == 0 ? normalize(uKey) : normalize(uFill), Lc = i == 0 ? uKeyC : uFillC * mix(1.0, ao, 0.6);
@@ -462,7 +464,7 @@ void main() {
     vec3 Fe = F0 + (max(vec3(1.0 - rough), F0) - F0) * pow(1.0 - ndv, 5.0);
     col += env(R, rough) * Fe * (0.35 + 0.65 * metal) * mix(ao, 1.0, 0.25);
     if (coat > 0.0) { float fc = 0.04 + 0.96 * pow(1.0 - ndv, 5.0); col += env(R, 0.05) * fc * coat * 0.6 * ao; }
-    col += uRimC * pow(1.0 - ndv, 3.0) * 0.55 * ao;
+    col += uRimC * pow(1.0 - ndv, 2.4) * 0.55 * uGrade.z * ao;
     col *= ao * 0.35 + 0.65;
     col *= uExp;
   }
@@ -481,7 +483,7 @@ function relightGL() {
   const sh = (t, src) => { const s2 = gl.createShader(t); gl.shaderSource(s2, src); gl.compileShader(s2); if (!gl.getShaderParameter(s2, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s2)); return s2; };
   const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, RVS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, RFS)); gl.linkProgram(pr);
   if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
-  const U = {}; for (const n of ['tC', 'tN', 'tM', 'tE', 'uKey', 'uKeyC', 'uFill', 'uFillC', 'uRimC', 'uSky', 'uGround', 'uHor', 'uExp', 'uEmi']) U[n] = gl.getUniformLocation(pr, n);
+  const U = {}; for (const n of ['tC', 'tN', 'tM', 'tE', 'uKey', 'uKeyC', 'uFill', 'uFillC', 'uRimC', 'uSky', 'uGround', 'uHor', 'uExp', 'uEmi', 'uGrade']) U[n] = gl.getUniformLocation(pr, n);
   const tex = [0, 1, 2, 3].map(() => gl.createTexture());
   RL = { pr, U, tex, vao: gl.createVertexArray() };
   return RL;
@@ -511,7 +513,8 @@ export function relight(d) {
   const L = { ...GAME_LIGHT, ...(d.light || {}) };
   gl.uniform3fv(R.U.uKey, L.key); gl.uniform3fv(R.U.uKeyC, L.keyC); gl.uniform3fv(R.U.uFill, L.fill); gl.uniform3fv(R.U.uFillC, L.fillC);
   gl.uniform3fv(R.U.uRimC, d.rim || [0.4, 0.5, 0.8]); gl.uniform3fv(R.U.uSky, L.sky); gl.uniform3fv(R.U.uGround, L.ground); gl.uniform3fv(R.U.uHor, L.hor);
-  gl.uniform1f(R.U.uExp, L.exp); gl.uniform1f(R.U.uEmi, d.emi ?? 1.35);
+  gl.uniform1f(R.U.uExp, L.exp); gl.uniform1f(R.U.uEmi, d.emi ?? L.emi ?? 1.35);
+  gl.uniform3fv(R.U.uGrade, L.grade || [1, 1, 1]);
   gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   const out = makeCanvas(W, H); out.getContext('2d').drawImage(G.cv, 0, 0);

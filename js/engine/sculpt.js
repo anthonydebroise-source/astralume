@@ -82,7 +82,8 @@ function boxBlur(src, W, H, r, tmp) {
 function blur2(src, W, H, r) { const tmp = new Float32Array(W * H); return boxBlur(boxBlur(src, W, H, r, tmp), W, H, Math.max(1, Math.round(r * 0.7)), tmp); }
 
 // lumière des sprites en relief : même studio que les modèles 3D, un peu plus contrastée (lecture à petite taille)
-const SPRITE_LIGHT = { keyC: [2.3, 2.12, 1.9], fillC: [0.22, 0.32, 0.7], sky: [0.26, 0.3, 0.5], ground: [0.03, 0.025, 0.05], hor: [0.16, 0.15, 0.24], exp: 1.0 };
+// grade : [saturation, densité de la matière, force du liseré] — accordé aux décors peints (sombres, détaillés, néons vifs)
+const SPRITE_LIGHT = { keyC: [2.5, 2.25, 1.95], fillC: [0.2, 0.28, 0.62], sky: [0.2, 0.23, 0.38], ground: [0.025, 0.02, 0.04], hor: [0.13, 0.12, 0.2], exp: 1.0, grade: [0.74, 0.82, 1.9], emi: 1.6 };
 // ---------- Sculpteur ----------
 // w, h : taille en unités ; (ox, oy) : position de l'origine dans le cadre ; px : pixels par unité
 export class Sculptor {

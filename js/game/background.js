@@ -41,8 +41,8 @@ export class Background {
     // décor spatial en vraie 3D (WebGL) quand c'est possible
     this.g3 = null; this.g3cam = 0; this.swayX = 0;
     this.g3p = null;
-    this.custom = customDecor((def.world && def.world.w) + 1); // images fournies (prioritaires)
-    if (this.custom) this.customOff = this.custom.layers.map(() => 0);
+    this.custom = customDecor((def.world && def.world.w) + 1, this.th && this.th.id); // images fournies (prioritaires)
+    if (this.custom) this.customOff = this.custom.layers.map(() => Math.random() * 2000);
     if (!this.custom && (SAVE.settings.quality || 'auto') !== 'low') {
       try { if (bg3dAvailable()) { if (!this.planet) this.g3 = bg3dScene(this.def); else if (this.terrain) this.g3p = bg3dPlanetScene(this.def, this); } } catch (e) { console.warn(e); this.g3 = this.g3p = null; }
     }
@@ -342,7 +342,8 @@ export class Background {
     const sp = speed * (1 + this.warp * 6);
     this.g3cam += dt * 135 * sp; this.g3sp = sp; this.g3dt = dt;
     this.scroll += dt * 58 * sp;
-    if (this.custom) this.custom.layers.forEach((l, i) => { this.customOff[i] = (this.customOff[i] + dt * l.v * sp); });
+    // planète : le décor défile à la vitesse du sol (les tourelles restent « posées ») ; espace : un peu plus lent
+    if (this.custom) this.custom.layers.forEach((l, i) => { this.customOff[i] = (this.customOff[i] + dt * (l.v ?? (this.planet ? 42 : 30) * (i ? 2.2 : 1)) * sp); });
     for (const s of this.stars) s.off = (s.off + dt * s.v * 1.6 * sp) % s.h;
     if (this.side) this.sideOff = (this.sideOff + dt * 90 * sp) % this.side.H;
     if (this.neb) this.nebOff = ((this.nebOff || 0) + dt * 16 * sp) % this.NH;
@@ -416,16 +417,30 @@ export class Background {
   }
   draw() {
     if (this.custom) { // décor en images : couches tuilées verticalement, défilement en parallaxe
+      const C = this.custom;
       bg3dShow(false); baseT();
       ctx.fillStyle = this.pal.bg0; ctx.fillRect(0, 0, view.w, view.h);
-      this.custom.layers.forEach((l, i) => {
-        const im = l.img, h = view.w * (im.naturalHeight / im.naturalWidth);
+      C.layers.forEach((l, i) => {
+        const im = l.img, base = view.w * (im.naturalHeight / im.naturalWidth);
+        // léger zoom si l'image est courte : on évite de voir deux fois le même motif à l'écran
+        const z = i ? 1 : C.zoom || Math.max(1, Math.min(1.45, (view.h * 0.92) / base)), w = view.w * z, h = base * z, x = (view.w - w) / 2 + (this.swayX || 0) * 0.15 * (i + 1);
         let y = (this.customOff[i] % h) - h;
         ctx.globalAlpha = l.a; if (l.add) ctx.globalCompositeOperation = 'lighter';
-        while (y < view.h) { ctx.drawImage(im, 0, y, view.w, h + 0.5); y += h; }
+        while (y < view.h) { ctx.drawImage(im, x, y, w, h + 0.6); y += h; }
         ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       });
-      if (this.custom.tint) { ctx.fillStyle = rgba(this.pal.bg0, this.custom.tint); ctx.fillRect(0, 0, view.w, view.h); } // un voile sombre garde les tirs lisibles
+      // premier plan : poussières et étoiles proches (profondeur), voile et vignette (lisibilité des tirs)
+      if (this.stars && this.stars[2]) { ctx.globalAlpha = 0.7; this.drawTile(this.stars[2].L, this.stars[2].off, this.stars[2].h); ctx.globalAlpha = 1; }
+      if (this.dust && this.dust.length) this.drawDust();
+      if (C.tint) { ctx.fillStyle = `rgba(3,2,12,${C.tint})`; ctx.fillRect(0, 0, view.w, view.h); }
+      if (C.vig) {
+        if (!this.vigSpr || this.vigSpr.h !== view.h) {
+          const c = document.createElement('canvas'); c.width = 128; c.height = 256; const g = c.getContext('2d');
+          const gr = g.createRadialGradient(64, 128, 30, 64, 128, 150); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,6,1)');
+          g.fillStyle = gr; g.fillRect(0, 0, 128, 256); this.vigSpr = { c, h: view.h };
+        }
+        ctx.globalAlpha = C.vig; ctx.drawImage(this.vigSpr.c, 0, 0, view.w, view.h); ctx.globalAlpha = 1;
+      }
       return;
     }
     if (this.g3 && bg3dRender(this.g3, { t: this.t, camY: this.g3cam, camX: this.swayX, dt: this.g3dt, speed: this.g3sp || 1 })) {
