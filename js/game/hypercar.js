@@ -4,6 +4,7 @@
 import { TAU, rgba, lighten, darken, clamp, hslHex } from '../engine/math.js';
 import { makeCanvas } from '../engine/sprites.js';
 import { sculptShip, SFW, SFH, SOX, SOY } from './shipsculpt.js';
+import { shipImage, skinned, shipMask } from './shipimages.js';
 import { S as SAVE } from '../economy/save.js';
 import { shipSkin } from './skins.js';
 
@@ -467,6 +468,22 @@ export function drawHypercar(c, id, t, bank = 0, o) {
   let px = 4;
   try { const m = c.getTransform(); px = Math.hypot(m.a, m.b); } catch (_) { /* */ }
   px = clamp(Math.ceil(px * 1.05), 2, 14);
+  // vaisseau dessiné (image fournie) : flammes animées du jeu + image + halo des néons + reflet qui passe
+  const SI = shipImage(id);
+  if (SI) {
+    const D = SI.D, im = skinned(SI, look.skin ? S.paint : null);
+    engines(c, D.engines ? { ...S, engines: D.engines } : S, t);
+    c.drawImage(im, D.x, D.y, D.w, D.h);
+    if (SI.glow.complete && SI.glow.naturalWidth) {
+      c.globalCompositeOperation = 'lighter';
+      const a0 = c.globalAlpha; c.globalAlpha = a0 * (0.55 + 0.25 * Math.sin(t * 4) + 0.12 * look.tier);
+      c.drawImage(SI.glow, D.x, D.y, D.w, D.h); c.globalAlpha = a0;
+      c.globalCompositeOperation = 'source-over';
+    }
+    const mk = shipMask(SI);
+    sheen(c, { cv: mk, mask: mk, fx: -D.x, fy: -D.y, fw: D.w, fh: D.h }, t, bank);
+    return;
+  }
   const sb = sculptShip(id, S, px, look.tier);
   if (sb) {
     sb.fx = SOX; sb.fy = SOY; sb.fw = SFW; sb.fh = SFH;
