@@ -1,15 +1,20 @@
 // Service worker : met tout le jeu en cache pour jouer hors ligne
-const VERSION = 'astralume-202611291138';
+const VERSION = 'astralume-202611291143';
 const ASSETS = [
   "./",
   "css/style.css",
   "decors/LISEZMOI.md",
+  "decors/amber.jpg",
+  "decors/coral.jpg",
   "decors/decors.json",
+  "decors/glacier.jpg",
+  "decors/heart.jpg",
   "decors/hive.jpg",
   "decors/nebula.jpg",
   "decors/reef.jpg",
   "decors/spores.jpg",
   "decors/swamp.jpg",
+  "decors/volcano.jpg",
   "icons/icon-180.png",
   "icons/icon-192.png",
   "icons/icon-512.png",
