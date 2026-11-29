@@ -11,6 +11,8 @@ export const RADIO = {
   bonus: ['Champ d’astéroïdes riches en cristaux. Mine-les !', 'Ces rochers regorgent de cristaux. Fais-les éclater !'],
   challenge: ['Défi spécial. Montre-leur ce que vaut un Allumeur.', 'Conditions extrêmes. Récompense à la hauteur.'],
   parade: ['Ils arrivent en parade… laisse-les se placer, puis frappe !', 'Une escadrille en figures de voltige. Admire, puis tire.', 'Formation en approche. Ils se mettent en rang.'],
+  ballet: ['Énorme escadrille en approche ! Ils dansent avant de frapper.', 'Regarde-les se mettre en figure… puis arrose !', 'Un ballet de la Nuée. Détruis-les tous pour un bonus !'],
+  balletD: ['Formation de combat ! Ils vont tirer ensemble, reste mobile.', 'Ballet d’assaut ! Vise le chef au centre pour les disperser.', 'Ils se synchronisent… attention aux salves !'],
   paradeD: ['Attention : celle-là plonge sur toi !', 'Formation d’assaut ! Surveille les piqués.', 'Ils dansent… et ils mordent. Reste mobile !'],
   swarm: ['Une nuée compacte arrive ! Tire dans la masse avant qu’elle n’éclate.', 'Essaim massif en approche… ils vont se disperser, reste mobile !', 'Des dizaines de signatures collées ensemble. Ça va secouer !'],
   armada: ['Une armada se met en formation ! Ils ne bougent pas, mais ils tirent de tout.', 'Formation massive droit devant ! Abats les canonniers en priorité.', 'Une flotte entière en position de tir… Ouvre une brèche !'],

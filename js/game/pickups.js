@@ -68,13 +68,13 @@ export function updatePickups(g, dt) {
   for (let i = list.length - 1; i >= 0; i--) {
     const k = list[i];
     k.t += dt; k.age += dt;
-    if (k.opts && k.opts.length > 1 && !k.attract) { k.swapT -= dt; if (k.swapT <= 0) { k.swapT = 1.5; k.oi = (k.oi + 1) % k.opts.length; k.id = k.opts[k.oi]; k.pop = 1; } }
+    if (k.opts && k.opts.length > 1 && !k.attract) { k.swapT -= dt; if (k.swapT <= 0) { k.swapT = 1.1; k.oi = (k.oi + 1) % k.opts.length; k.id = k.opts[k.oi]; k.pop = 1; } }
     if (k.pop) k.pop = Math.max(0, k.pop - dt * 4);
     if (k.dead) { list[i] = list[list.length - 1]; list.pop(); continue; }
     if (p.alive && !k.attract) {
       const d2 = dist2(k.x, k.y, p.x, p.y);
       const r = PK[k.kind].r > 9 ? mag * 0.75 : mag;
-      if (CAP[k.kind]) { if (d2 < 70 * 70) k.attract = true; }
+      if (CAP[k.kind]) { if (d2 < 44 * 44) k.attract = true; } // il faut vraiment aller la chercher
       else if (d2 < r * r || (global && k.kind !== 'nova' && k.age > 0.25) || (k.age > 2.5 && k.kind !== 'nova')) k.attract = true;
     }
     if (k.attract && p.alive) {
@@ -84,8 +84,8 @@ export function updatePickups(g, dt) {
       k.vy += (Math.sin(a) * sp - k.vy) * Math.min(1, dt * 10);
       k.age += dt;
     } else if (CAP[k.kind]) {
-      // les capsules descendent lentement en ondulant : il faut aller les chercher
-      k.vx = Math.cos(k.t * 1.3) * 38; k.vy = 34;
+      // les capsules descendent assez vite en ondulant : on les prend ou on les laisse filer
+      k.vx = Math.cos(k.t * 1.6) * 34; k.vy = Math.min(150, (k.vy || 70) + dt * 40);
     } else {
       k.vx *= 1 - dt * 2.5;
       k.vy += (55 - k.vy) * Math.min(1, dt * 2);

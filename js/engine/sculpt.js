@@ -5,6 +5,7 @@
 import { makeCanvas } from './sprites.js';
 import { hexToRgb, clamp, RNG } from './math.js';
 import { Noise } from './noise.js';
+import { relight } from './gl3d.js';
 
 // matières : [spéculaire, brillance, métal, enveloppe (lumière diffuse douce)]
 export const MAT = {
@@ -80,6 +81,8 @@ function boxBlur(src, W, H, r, tmp) {
 }
 function blur2(src, W, H, r) { const tmp = new Float32Array(W * H); return boxBlur(boxBlur(src, W, H, r, tmp), W, H, Math.max(1, Math.round(r * 0.7)), tmp); }
 
+// lumière des sprites en relief : même studio que les modèles 3D, un peu plus contrastée (lecture à petite taille)
+const SPRITE_LIGHT = { keyC: [2.3, 2.12, 1.9], fillC: [0.22, 0.32, 0.7], sky: [0.26, 0.3, 0.5], ground: [0.03, 0.025, 0.05], hor: [0.16, 0.15, 0.24], exp: 1.0 };
 // ---------- Sculpteur ----------
 // w, h : taille en unités ; (ox, oy) : position de l'origine dans le cadre ; px : pixels par unité
 export class Sculptor {
@@ -179,6 +182,30 @@ export class Sculptor {
     g.beginPath(); path(g); g.fill(); g.restore();
     return this;
   }
+  // ----- éclairage GPU : normales et matières empaquetées, lumière calculée par le shader 3D -----
+  relightGPU(A, M, X, E, Hn, Ha, K) {
+    const { W, H } = this, N = W * H;
+    const Nm = new Uint8ClampedArray(N * 4), Mm = new Uint8ClampedArray(N * 4);
+    const lg = Math.log;
+    for (let y = 0; y < H; y++) {
+      const ym = y > 0 ? -W : 0, yp = y < H - 1 ? W : 0;
+      for (let x = 0; x < W; x++) {
+        const i = y * W + x, o4 = i * 4;
+        if (!A[o4 + 3]) continue;
+        const xm = x > 0 ? -1 : 0, xp = x < W - 1 ? 1 : 0;
+        let nx = (Hn[i + xm] - Hn[i + xp]) * K * 1.35, ny = (Hn[i + ym] - Hn[i + yp]) * K * 1.35;
+        const il = 1 / Math.sqrt(nx * nx + ny * ny + 1); nx *= il; ny *= il;
+        let ao = 1;
+        if (Ha) ao = clamp(1 - Math.max(0, Ha[i] - Hn[i]) * 3.2 * this.ao, 0.3, 1);
+        Nm[o4] = (nx * 0.5 + 0.5) * 255; Nm[o4 + 1] = (ny * 0.5 + 0.5) * 255; Nm[o4 + 2] = (il * 0.5 + 0.5) * 255; Nm[o4 + 3] = ao * 255;
+        const spI = M[o4] / 255, gl = Math.max(2, M[o4 + 1] * 2), mt = M[o4 + 2] / 255, wrap = X[o4 + 1] / 255;
+        Mm[o4] = mt * 255; Mm[o4 + 1] = clamp(1.25 - 0.24 * lg(gl), 0.05, 0.9) * 255;
+        Mm[o4 + 2] = spI > 0.5 && mt < 0.5 ? spI * 255 : 0; Mm[o4 + 3] = clamp((wrap - 0.3) * 4, 0, 0.8) * 255;
+      }
+    }
+    const rim = hexToRgb(this.rim).map((v) => Math.pow(v / 255, 2.2) * 0.75 * this.rimK);
+    try { return relight({ W, H, C: this.ac, N: Nm, M: Mm, E, rim, light: this.light || SPRITE_LIGHT }); } catch (e) { console.warn(e); return null; }
+  }
   // ----- éclairage -----
   bake() {
     const { W, H, px } = this;
@@ -204,13 +231,15 @@ export class Sculptor {
     }
     const Hn = blur2(raw, W, H, Math.max(1, Math.round(this.bevel * px * 0.6)));
     const Ha = this.ao ? blur2(raw, W, H, Math.max(2, Math.round(4.5 * px))) : null;
-    const out = new ImageData(W, H), O = out.data;
     const K = (this.depth * px) / 2;
+    // Rendu principal : même lumière 3D (GPU) que les boss et les coffres ; repli CPU sinon
+    let litGPU = this.gpu === false ? null : this.relightGPU(A, M, X, E, Hn, Ha, K);
+    const out = litGPU ? null : new ImageData(W, H), O = out ? out.data : null;
     let Lx = -0.42, Ly = -0.62, Lz = 0.66; { const l = Math.hypot(Lx, Ly, Lz); Lx /= l; Ly /= l; Lz /= l; }
     let Hx = Lx, Hy = Ly, Hz = Lz + 1; { const l = Math.hypot(Hx, Hy, Hz); Hx /= l; Hy /= l; Hz /= l; }
     const key = hexToRgb(this.key).map((v) => v / 255), rim = hexToRgb(this.rim).map((v) => v / 255);
     const env = makeEnv(...this.env), amb = this.amb, rimK = this.rimK;
-    for (let y = 0; y < H; y++) {
+    for (let y = 0; y < (litGPU ? 0 : H); y++) {
       const ym = y > 0 ? -W : 0, yp = y < H - 1 ? W : 0;
       for (let x = 0; x < W; x++) {
         const i = y * W + x, o4 = i * 4;
@@ -274,7 +303,8 @@ export class Sculptor {
       const d = this.outline * px;
       for (let k = 0; k < 8; k++) { const an = (k / 8) * Math.PI * 2; c.drawImage(sil, Math.cos(an) * d, Math.sin(an) * d); }
     }
-    const lit = makeCanvas(W, H); lit.getContext('2d').putImageData(out, 0, 0);
+    let lit = litGPU;
+    if (!lit) { lit = makeCanvas(W, H); lit.getContext('2d').putImageData(out, 0, 0); }
     c.drawImage(lit, 0, 0);
     // halo des lumières (flou par réduction) pour un « bloom » animable
     let bloom = null;

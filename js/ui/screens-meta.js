@@ -12,6 +12,7 @@ import { ACHIEVEMENTS, achValue, achClaimed, achReward, achClaimable, claimAch, 
 import { SHIP_FX } from '../game/ships.js';
 import { drawDroneIcon } from '../game/drones.js';
 import { ctx, setT, baseT, view, setQuality, cam } from '../engine/renderer.js';
+import { haptic, setHaptics } from '../engine/haptics.js';
 import { glow } from '../engine/sprites.js';
 import { fx } from '../engine/particles.js';
 import { iconURL, ICONS, drawShard } from '../game/art.js';
@@ -494,7 +495,8 @@ register('settings', {
       h('div', { class: 'subtitle' }, 'Affichage'),
       h('div', { class: 'panel' },
         h('div', { class: 'setting' }, h('div', { class: 'lab' }, 'Qualité', h('small', null, 'Auto ajuste la résolution pour garder 60 i/s')), seg([['auto', 'Auto'], ['high', 'Haute'], ['med', 'Moy.'], ['low', 'Éco']], s.quality, (v) => { s.quality = v; setQuality(v); saveSoon(); })),
-        h('div', { class: 'setting' }, h('div', { class: 'lab' }, 'Tremblements d’écran'), sw(s.shake, () => { s.shake = !s.shake; cam.shakeOn = s.shake; saveSoon(); }))),
+        h('div', { class: 'setting' }, h('div', { class: 'lab' }, 'Tremblements d’écran'), sw(s.shake, () => { s.shake = !s.shake; cam.shakeOn = s.shake; saveSoon(); })),
+        h('div', { class: 'setting' }, h('div', { class: 'lab' }, 'Vibrations', h('small', null, 'Impacts, explosions, colosse vaincu')), sw(s.haptics !== false, () => { s.haptics = s.haptics === false; setHaptics(s.haptics); if (s.haptics) haptic('break'); saveSoon(); }))),
       h('div', { class: 'subtitle' }, 'Progression'),
       h('div', { class: 'panel' }, h('p', { class: 'small' }, 'Votre progression est sauvegardée automatiquement sur cet appareil.'),
         btn('Réinitialiser la partie', 'ghost small', () => confirmBox('Tout effacer ?', 'Toute votre progression sera définitivement perdue.', 'Effacer', () => confirmBox('Vraiment ?', 'Dernière confirmation.', 'Oui, effacer', () => resetSave())))),

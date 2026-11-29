@@ -1,5 +1,6 @@
 // Point d'entrée : démarrage, boucle principale, enchaînement menus ⇄ niveaux, récompenses
-import { initRenderer, ctx, view, cam, updateCam, trackFrame, setQuality, drawFlash } from './engine/renderer.js';
+import { setHaptics } from './engine/haptics.js';
+import { initRenderer, ctx, view, cam, updateCam, trackFrame, setQuality, drawFlash, applyResize } from './engine/renderer.js';
 import { initInput, endFrameInput, resetInput } from './engine/input.js';
 import { clearParticles, setParticleCap } from './engine/particles.js';
 import { initAudioUnlock, setAudioSettings, ensureAudio } from './audio/audio.js';
@@ -30,6 +31,7 @@ load();
 initRenderer();
 view.quality = S.settings.quality || 'auto';
 cam.shakeOn = S.settings.shake !== false;
+setHaptics(S.settings.haptics);
 initInput();
 initAudioUnlock();
 setAudioSettings(S.settings);
@@ -246,6 +248,7 @@ function frame(now) {
   last = now;
   if (dt > 0.1) dt = 0.1;
   const step = Math.min(dt, 1 / 30);
+  applyResize();
   try {
     if (app.game) {
       app.game.update(step);

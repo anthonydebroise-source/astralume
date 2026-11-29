@@ -332,7 +332,8 @@ export class Background {
   }
 
   update(dt, speed = 1) {
-    if (this.rs !== view.rs || this.vh !== view.h) { this.chunks.clear(); this.build(); }
+    // une simple baisse de résolution (qualité auto) ne reconstruit pas le décor : pas de saccade
+    if (this.vh !== view.h || view.rs > this.rs * 1.2 || view.rs < this.rs * 0.4) { this.chunks.clear(); this.build(); }
     this.t += dt;
     this.beat = Math.max(0, this.beat - dt * 3);
     const sp = speed * (1 + this.warp * 6);

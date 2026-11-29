@@ -410,6 +410,116 @@ function blurred(src, r) {
   return out;
 }
 
+
+// ---------- Ré-éclairage GPU des sprites en relief (Sculpteur) ----------
+// Les sprites peints en relief (vaisseaux, aliens, drones, interface) reçoivent EXACTEMENT la même lumière
+// que les modèles 3D (studio, reflets, vernis, liseré, ACES) : un seul style pour tout le jeu.
+const RVS = `#version 300 es
+out vec2 vUV;
+void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); vUV = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+const RFS = `#version 300 es
+precision highp float;
+in vec2 vUV; out vec4 o;
+uniform sampler2D tC; uniform sampler2D tN; uniform sampler2D tM; uniform sampler2D tE;
+uniform vec3 uKey; uniform vec3 uKeyC; uniform vec3 uFill; uniform vec3 uFillC; uniform vec3 uRimC; uniform vec3 uSky; uniform vec3 uGround; uniform vec3 uHor; uniform float uExp; uniform float uEmi;
+vec3 env(vec3 R, float rough) {
+  float up = -R.y; // y vers le bas
+  vec3 c = up > 0.0 ? mix(uHor, uSky, smoothstep(0.02, 0.85, up)) : mix(uHor * 0.5, uGround, smoothstep(0.0, 0.45, -up));
+  c *= mix(1.0, 0.3, exp(-abs(up + 0.04) * 14.0) * (1.0 - rough)); // ligne d'horizon sombre : contraste du chrome
+  float sh = mix(260.0, 5.0, rough), gain = mix(1.0, 0.18, rough);
+  vec3 d1 = normalize(vec3(-0.55, -0.7, 0.45)), d2 = normalize(vec3(0.85, -0.25, 0.45)), d3 = normalize(vec3(-0.15, -0.25, 1.0));
+  c += vec3(1.0, 0.96, 0.9) * pow(max(dot(R, d1), 0.0), sh) * 10.0 * gain;
+  c += uFillC * pow(max(dot(R, d2), 0.0), sh * 0.5) * 4.0 * gain;
+  c += vec3(1.0, 0.95, 0.85) * pow(max(dot(R, d3), 0.0), sh * 0.12 + 2.0) * mix(2.4, 0.8, rough); // grand panneau face caméra
+  float strip = exp(-pow((R.x - 0.62) * 9.0, 2.0)) * smoothstep(-0.2, 0.5, up); // bande verticale (reflets longs)
+  c += vec3(0.9, 0.95, 1.0) * strip * mix(2.2, 0.2, rough);
+  return c;
+}
+
+vec3 aces(vec3 c) { return (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14); }
+void main() {
+  vec2 uv = vec2(vUV.x, 1.0 - vUV.y);
+  vec4 c = texture(tC, uv), nm = texture(tN, uv), m = texture(tM, uv), e = texture(tE, uv);
+  float al = c.a, ea = e.a;
+  if (al < 0.004 && ea < 0.004) { o = vec4(0.0); return; }
+  vec3 col = vec3(0.0);
+  if (al >= 0.004) {
+    vec3 N = normalize(nm.xyz * 2.0 - 1.0), V = vec3(0.0, 0.0, 1.0);
+    float ao = nm.a, metal = m.r, rough = clamp(m.g, 0.04, 1.0), coat = m.b, sss = m.a;
+    vec3 base = pow(c.rgb, vec3(2.2)), F0 = mix(vec3(0.04), base, metal), diff = base * (1.0 - metal);
+    float ndv = max(dot(N, V), 0.001);
+    for (int i = 0; i < 2; i++) {
+      vec3 L = i == 0 ? normalize(uKey) : normalize(uFill), Lc = i == 0 ? uKeyC : uFillC * mix(1.0, ao, 0.6);
+      float ndl = dot(N, L), w = max((ndl + sss) / (1.0 + sss), 0.0), nl = max(ndl, 0.0);
+      vec3 H = normalize(L + V); float ndh = max(dot(N, H), 0.0);
+      float a = rough * rough, a2 = a * a, dd = ndh * ndh * (a2 - 1.0) + 1.0, D = a2 / (3.14159 * dd * dd);
+      vec3 F = F0 + (1.0 - F0) * pow(1.0 - max(dot(H, V), 0.0), 5.0);
+      float k = (rough + 1.0) * (rough + 1.0) / 8.0, G = (nl / (nl * (1.0 - k) + k)) * (ndv / (ndv * (1.0 - k) + k));
+      col += (diff * w + D * F * G / max(4.0 * nl * ndv, 0.001) * nl) * Lc;
+    }
+    col += diff * mix(uGround, uSky, 0.5 - 0.5 * N.y) * 0.55 * ao;
+    vec3 R = reflect(-V, N);
+    vec3 Fe = F0 + (max(vec3(1.0 - rough), F0) - F0) * pow(1.0 - ndv, 5.0);
+    col += env(R, rough) * Fe * (0.35 + 0.65 * metal) * mix(ao, 1.0, 0.25);
+    if (coat > 0.0) { float fc = 0.04 + 0.96 * pow(1.0 - ndv, 5.0); col += env(R, 0.05) * fc * coat * 0.6 * ao; }
+    col += uRimC * pow(1.0 - ndv, 3.0) * 0.55 * ao;
+    col *= ao * 0.35 + 0.65;
+    col *= uExp;
+  }
+  vec3 pm = col * al + pow(e.rgb, vec3(2.2)) * uEmi * ea;
+  float A = max(al, ea);
+  vec3 u = aces(pm / max(A, 0.001));
+  o = vec4(pow(clamp(u, 0.0, 1.0), vec3(1.0 / 2.2)) * A, A);
+}`;
+export const GAME_LIGHT = { key: [-0.55, -0.75, 0.7], keyC: [3.1, 2.85, 2.5], fill: [0.8, -0.1, 0.5], fillC: [0.3, 0.42, 0.85], sky: [0.32, 0.38, 0.6], ground: [0.05, 0.04, 0.07], hor: [0.22, 0.2, 0.3], exp: 1.12 };
+let RL = null;
+function relightGL() {
+  const G = initGL();
+  if (!G) return null;
+  if (RL) return RL;
+  const gl = G.gl;
+  const sh = (t, src) => { const s2 = gl.createShader(t); gl.shaderSource(s2, src); gl.compileShader(s2); if (!gl.getShaderParameter(s2, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s2)); return s2; };
+  const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, RVS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, RFS)); gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+  const U = {}; for (const n of ['tC', 'tN', 'tM', 'tE', 'uKey', 'uKeyC', 'uFill', 'uFillC', 'uRimC', 'uSky', 'uGround', 'uHor', 'uExp', 'uEmi']) U[n] = gl.getUniformLocation(pr, n);
+  const tex = [0, 1, 2, 3].map(() => gl.createTexture());
+  RL = { pr, U, tex, vao: gl.createVertexArray() };
+  return RL;
+}
+// d : { W, H, C: canvas couleur, N, M, E: Uint8ClampedArray RGBA (W*H*4), rim: [r,g,b] linéaire, light }
+export function relight(d) {
+  let R;
+  try { R = relightGL(); } catch (e) { console.warn('ré-éclairage indisponible', e); RL = false; return null; }
+  if (!R) return null;
+  const G = GL, gl = G.gl, { W, H } = d;
+  if (W * H > 4096 * 4096) return null;
+  G.cv.width = W; G.cv.height = H;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, W, H);
+  gl.useProgram(R.pr); gl.bindVertexArray(R.vao);
+  gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  const srcs = [d.C, d.N, d.M, d.E], names = ['tC', 'tN', 'tM', 'tE'];
+  for (let i = 0; i < 4; i++) {
+    gl.activeTexture(gl.TEXTURE3 + i); gl.bindTexture(gl.TEXTURE_2D, R.tex[i]);
+    const s2 = srcs[i];
+    if (s2 instanceof Uint8ClampedArray || s2 instanceof Uint8Array) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, s2 instanceof Uint8Array ? s2 : new Uint8Array(s2.buffer, s2.byteOffset, s2.length));
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, s2);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    gl.uniform1i(R.U[names[i]], 3 + i);
+  }
+  const L = { ...GAME_LIGHT, ...(d.light || {}) };
+  gl.uniform3fv(R.U.uKey, L.key); gl.uniform3fv(R.U.uKeyC, L.keyC); gl.uniform3fv(R.U.uFill, L.fill); gl.uniform3fv(R.U.uFillC, L.fillC);
+  gl.uniform3fv(R.U.uRimC, d.rim || [0.4, 0.5, 0.8]); gl.uniform3fv(R.U.uSky, L.sky); gl.uniform3fv(R.U.uGround, L.ground); gl.uniform3fv(R.U.uHor, L.hor);
+  gl.uniform1f(R.U.uExp, L.exp); gl.uniform1f(R.U.uEmi, d.emi ?? 1.35);
+  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  const out = makeCanvas(W, H); out.getContext('2d').drawImage(G.cv, 0, 0);
+  for (let i = 0; i < 4; i++) { gl.activeTexture(gl.TEXTURE3 + i); gl.bindTexture(gl.TEXTURE_2D, null); }
+  gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(null);
+  return out;
+}
+
 // ---------- Outils de silhouette ----------
 // échantillonnage de courbes (pour décrire des contours)
 export function qb(a, c, b, n = 10) { const o = []; for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t; o.push([u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]); } return o; }

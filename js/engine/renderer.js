@@ -22,10 +22,14 @@ export function initRenderer() {
   canvas = document.getElementById('game');
   ctx = canvas.getContext('2d', { alpha: true }); // transparent : le décor 3D (WebGL) est dessous
   resize();
-  window.addEventListener('resize', () => resize());
-  window.addEventListener('orientationchange', () => setTimeout(resize, 250));
-  if (window.visualViewport) window.visualViewport.addEventListener('resize', () => resize());
+  // Redimensionner un canvas l'efface : on ne le fait qu'au début d'une image (sinon une image vide s'affiche = « flash noir »)
+  window.addEventListener('resize', () => requestResize());
+  window.addEventListener('orientationchange', () => setTimeout(requestResize, 250));
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', () => requestResize());
 }
+let pending = 0; // 1 = vérifier la taille, 2 = forcer
+export function requestResize(force = false) { pending = Math.max(pending, force ? 2 : 1); }
+export function applyResize() { if (pending) { const f = pending === 2; pending = 0; resize(f); } }
 
 function dprCap() {
   const q = view.quality;
@@ -61,7 +65,7 @@ export function resize(force = false) {
   for (const cb of resizeCbs) cb();
 }
 
-export function setQuality(q) { view.quality = q; view.adapt = 1; resize(true); }
+export function setQuality(q) { view.quality = q; view.adapt = 1; requestResize(true); }
 
 // Transformations rapides (sans save/restore)
 export function baseT() { ctx.setTransform(view.rs, 0, 0, view.rs, cam.ox, cam.oy); }
@@ -96,15 +100,16 @@ export function drawFlash() {
   }
 }
 
-// Qualité adaptative : surveille le temps de frame
-let acc = 0, n = 0, slow = 0, fast = 0;
+// Qualité adaptative : surveille le temps de frame.
+// Hystérésis forte : on baisse vite si ça rame, on ne remonte que rarement (sinon la résolution oscille).
+let acc = 0, n = 0, slow = 0, fast = 0, since = 0, drops = 0;
 export function trackFrame(dt) {
   if (view.quality !== 'auto') return;
-  acc += dt; n++;
+  acc += dt; n++; since += dt;
   if (acc >= 1) {
     const avg = acc / n; acc = 0; n = 0;
-    if (avg > 1 / 50) { slow++; fast = 0; } else if (avg < 1 / 58) { fast++; slow = 0; } else { slow = 0; fast = 0; }
-    if (slow >= 2 && view.adapt > 0.55) { view.adapt = Math.max(0.55, view.adapt - 0.15); slow = 0; resize(true); }
-    else if (fast >= 8 && view.adapt < 1) { view.adapt = Math.min(1, view.adapt + 0.1); fast = 0; resize(true); }
+    if (avg > 1 / 48) { slow++; fast = 0; } else if (avg < 1 / 58) { fast++; slow = 0; } else { slow = 0; fast = 0; }
+    if (slow >= 3 && view.adapt > 0.55) { view.adapt = Math.max(0.55, view.adapt - 0.15); slow = 0; fast = 0; since = 0; drops++; requestResize(true); }
+    else if (fast >= 20 && view.adapt < 1 && since > 45 && drops < 3) { view.adapt = Math.min(1, view.adapt + 0.15); fast = 0; since = 0; requestResize(true); }
   }
 }

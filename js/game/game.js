@@ -15,8 +15,10 @@ import { Events } from './events.js';
 import { Constellation } from './combo.js';
 import { Hud } from './hud.js';
 import { makePickup, updatePickups, drawPickups, drawCapsule, PK } from './pickups.js';
+import { haptic } from '../engine/haptics.js';
 import { explode, hitSpark, deflect, sparkle, cancelPop } from './fx.js';
 import { formationSpawns, coinPattern } from '../levels/formations.js';
+import { balletsCheck } from '../levels/ballets.js';
 import { endlessChunk } from '../levels/generator.js';
 import { radioLine } from './radio.js';
 import { S } from '../economy/save.js';
@@ -306,13 +308,29 @@ export class Game {
   }
   // Capsules : un alien (ou une partie du colosse) s'empare d'une capsule ; il faut le détruire pour la libérer
   makeCapPlan() {
-    // 2 occasions de changer de vaisseau par niveau, 1 à 2 drones (chacun une seule fois par partie)
+    // Hasard : 2 à 4 capsules de vaisseau et 1 à 3 de drone par niveau, à des moments tirés au sort
+    // (jamais deux fois le même schéma ; chaque drone reste unique dans la partie)
     const plan = [], boss = this.def.kind === 'boss' || this.def.kind === 'miniboss';
     const ships = SHIPS.filter((s) => s.id !== 'etincelle' && ownsShip(s.id));
     const drones = DRONES.filter((d) => ownsDrone(d.id));
-    if (drones.length) { plan.push({ at: boss ? 0.1 : 0.16, kind: 'dronecap' }); if (!boss && drones.length > 1) plan.push({ at: 0.6, kind: 'dronecap' }); }
-    if (ships.length) { plan.push({ at: boss ? 0.26 : 0.3, kind: 'shipcap' }); plan.push({ at: boss ? 1 : 0.74, kind: 'shipcap', boss }); }
-    return plan.sort((a, b) => a.at - b.at);
+    const R = Math.random, ri = (a, b) => a + Math.floor(R() * (b - a + 1));
+    const nS = ships.length ? ri(2, ships.length > 2 ? 4 : 3) : 0, nD = drones.length ? Math.min(drones.length, ri(1, 3)) : 0;
+    const kinds = [...Array(nS).fill('shipcap'), ...Array(nD).fill('dronecap')];
+    for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
+    if (boss) {
+      // pendant le combat : délais aléatoires (secondes de combat), la dernière capsule attend la 2e phase
+      let t = 3 + R() * 9;
+      kinds.forEach((kind, i) => { plan.push({ ft: t, kind, fight: true, phase: i === kinds.length - 1 && i > 0 ? 1 : 0 }); t += 7 + R() * 12; });
+      return plan;
+    }
+    // niveau classique : moments répartis au hasard entre 10 % et 92 % du niveau, espacés d'au moins 8 %
+    const at = [];
+    for (let tries = 0; at.length < kinds.length && tries < 200; tries++) {
+      const a = 0.1 + R() * 0.82;
+      if (at.every((b) => Math.abs(a - b) > 0.08)) at.push(a);
+    }
+    at.sort((a, b) => a - b);
+    return at.map((a, i) => ({ at: a, kind: kinds[i] }));
   }
   // liste des choix d'une capsule : le contenu défile, on l'attrape quand on voit celui qu'on veut
   capOptions(kind) {
@@ -342,6 +360,7 @@ export class Game {
   }
   updateCapsules(dt = 1 / 60) {
     const P = this.capPlan;
+    if (this.boss && this.boss.state === 'fight') this.capFightT = (this.capFightT || 0) + dt;
     if (this.capHold) { // une capsule est tenue par un porteur
       const H = this.capHold;
       H.t += dt; H.swapT -= dt;
@@ -359,7 +378,10 @@ export class Game {
     if (!P.length || this.state !== 'play') return;
     if (this.pickups.some((k) => !k.dead && (k.kind === 'shipcap' || k.kind === 'dronecap'))) return; // une seule à la fois
     const c = P[0];
-    if (c.boss ? !(this.boss && this.boss.state === 'fight' && this.boss.phase >= 1) : (this.boss ? false : this.progress() < c.at)) return;
+    if (c.fight || c.boss) {
+      const b = this.boss;
+      if (!b || b.state !== 'fight' || (this.capFightT || 0) < (c.ft || 0) || b.phase < (c.phase || (c.boss ? 1 : 0))) return;
+    } else if (this.boss ? false : this.progress() < c.at) return;
     const opts = this.capOptions(c.kind);
     if (!opts.length) { P.shift(); return; }
     const host = this.capHost();
@@ -376,7 +398,7 @@ export class Game {
     const opts = this.capOptions(H.kind);
     if (!opts.length) return;
     const k = makePickup(H.kind, clamp(x, 40, view.w - 40), Math.max(view.safeT + 40, y), 1);
-    k.oi = Math.max(0, opts.indexOf(H.id)); k.opts = opts; k.id = opts[k.oi]; k.swapT = 1.5; k.vx = 0; k.vy = 34;
+    k.oi = Math.max(0, opts.indexOf(H.id)); k.opts = opts; k.id = opts[k.oi]; k.swapT = 1.1; k.vx = 0; k.vy = 70;
     this.pickups.push(k);
     sfx.energy(); fx.ring(k.x, k.y, 10, 80, 0.45, '#ffffff', 4); fx.ring(k.x, k.y, 6, 50, 0.35, H.kind === 'shipcap' ? '#ffd23f' : '#38f2ff', 3);
     this.msg('CAPSULE LIBÉRÉE !', '#ffffff', 18, 1.2);
@@ -411,7 +433,7 @@ export class Game {
       this.tl.push(...endlessChunk(d, Math.max(last, this.dirT) + 4, d.endlessK));
       this.D = Object.assign({}, this.D, { hp: this.D.hp * 1.14, fire: this.D.fire * 1.05, loot: this.D.loot * 1.05 });
       // survie : de nouvelles capsules à reprendre aux aliens, pour changer encore de vaisseau
-      if (!this.capPlan.length) { this.capPlan.push({ at: 0, kind: 'shipcap' }); if (d.endlessK % 2 === 0) this.capPlan.push({ at: 0, kind: 'dronecap' }); }
+      if (!this.capPlan.length) { if (Math.random() < 0.75) this.capPlan.push({ at: 0, kind: 'shipcap' }); if (Math.random() < 0.5) this.capPlan.push({ at: 0, kind: 'dronecap' }); }
       this.later(2, () => this.msg('MENACE NIVEAU ' + (d.endlessK + 1) + ' !', '#ff8aa8', 20, 1.6));
     }
     if (d.mode === 'rush' && !this.boss && !this.rushWait && this.dirT > 3) {
@@ -420,7 +442,7 @@ export class Game {
         this.msg('COLOSSE ' + this.rushN + ' / ' + d.rush.length, '#ffd23f', 24, 2);
         d.code = this.rushN + '/' + d.rush.length;
         this.startBoss(this.rushQ.shift());
-        if (!this.capPlan.length && this.rushN > 1) this.capPlan.push({ at: 0, kind: 'shipcap', boss: true });
+        if (!this.capPlan.length && this.rushN > 1) { this.capFightT = 0; this.capPlan.push({ ft: 4 + Math.random() * 14, kind: Math.random() < 0.7 ? 'shipcap' : 'dronecap', fight: true }); }
       } else if (!this.timelineDone && this.bossDead) this.timelineDone = true;
     }
   }
@@ -519,6 +541,7 @@ export class Game {
     const T = e.T;
     const size = (CLS_SIZE[T.cls] || 1) + (e.elite ? 1 : 0);
     if (!silent || e.data.pop) explode(e.x, e.y, size, e.cg, e.c2, !e.ground);
+    if (!silent && (T.cls === 'l' || e.elite || e.cap)) haptic('tap');
     if (T.death) T.death(e, this);
     if (silent && !e.data.pop) return;
     if (e.data.pop) return;
@@ -585,7 +608,7 @@ export class Game {
       case 'heart':
         if (p.hp < p.maxHp) { p.hp++; this.msg('COQUE RÉPARÉE', '#ff8aa8', 15, 0.9); } else this.stats.coins += Math.round(15 * this.D.loot);
         sfx.heal(); break;
-      case 'shipcap': {
+      case 'shipcap': { haptic('break');
         if (!ownsShip(k.id)) { this.stats.coins += Math.round(30 * this.D.loot); break; } // sécurité : jamais un vaisseau non possédé
         const D = SHIP_BY_ID[k.id]; this.addScore(2000, p.x, p.y, true);
         p.switchShip(k.id);
@@ -594,7 +617,7 @@ export class Game {
         for (let i = 0; i < 3; i++) fx.ring(p.x, p.y, 10, 90 + i * 50, 0.5 + i * 0.12, i ? D.color : '#ffffff', 4 - i);
         break;
       }
-      case 'dronecap': {
+      case 'dronecap': { haptic('tap');
         if (!ownsDrone(k.id)) { this.stats.coins += Math.round(20 * this.D.loot); break; }
         const D = DRONE_BY_ID[k.id];
         this.addDrone(k.id); this.capGot.add(k.id);
@@ -789,6 +812,9 @@ export class Game {
       primary: true, elite: ev.elite && s.first, carrier: s.carrier, nova: ev.nova && s.last, rich: ev.rich, giant: ev.giant,
     });
     if (e && ev.flee) e.flee = true;
+    if (e && s.warp) { e.alpha = 0; fx.ring(s.x, s.y, 4, 34, 0.35, e.cg, 2); if (s.first) sfx.warpIn(); }
+    if (e && s.leader) { e.leader = true; e.hp *= 2.5; e.max = e.hp; e.scale *= 1.2; }
+    if (e && ev.form === 'ballet' && s.first) sfx.warpIn();
     // grosses vagues : chaque alien tire un peu moins et rapporte un peu moins (le total reste généreux)
     const big = (ev.n || 0) >= 10;
     if (e) e.fm = s.fm || (big ? 0.8 : 1);
@@ -814,6 +840,7 @@ export class Game {
     { const k = this.dropPickup('parts', x, y + 30); k.v = (b.mini ? 1 : 3) * (1 + this.diff); }
     this.lootRush = 3.5;
     this.msg(b.mini ? 'GARDIEN VAINCU !' : 'COLOSSE VAINCU !', '#ffd23f', 30, 2.4, true);
+    haptic('boss');
     this.addScore((b.mini ? 20000 : 50000) * (1 + b.tier * 0.5) * (1 + this.diff * 0.5), x, y, true);
     this.radio('constel');
     this.bossDead = true;
@@ -939,6 +966,7 @@ export class Game {
     if (this.drones.some((d) => d.dead)) this.drones = this.drones.filter((d) => !d.dead);
     this.updatePB(dt);
     this.updateEnemies(dt);
+    balletsCheck(this);
     if (this.boss) this.boss.update(dt);
     this.updateEB(dt);
     this.updateHazards(dt);
@@ -1214,6 +1242,62 @@ export class Game {
     }
     ctx.globalAlpha = 1;
   }
+  // Ballets : traînées lumineuses des entrées, liens d'énergie entre membres, portail d'apparition
+  drawBalletFx() {
+    baseT();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const e of this.enemies) {
+      const T = e.trl;
+      if (e.dead || !T || T.length < 6 || e.alpha < 0.3) continue;
+      ctx.strokeStyle = rgba(e.cg, 0.28); ctx.lineWidth = e.r * 0.9;
+      ctx.beginPath(); ctx.moveTo(T[0], T[1]); for (let i = 2; i < T.length; i += 2) ctx.lineTo(T[i], T[i + 1]); ctx.lineTo(e.x, e.y); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1.4;
+      const hf = (T.length >> 1) & ~1;
+      ctx.beginPath(); ctx.moveTo(T[hf], T[hf + 1]); for (let i = hf + 2; i < T.length; i += 2) ctx.lineTo(T[i], T[i + 1]); ctx.lineTo(e.x, e.y); ctx.stroke();
+    }
+    for (const F of this.ballets || []) {
+      if (F.portal && F.portal.t < 3.2) { // portail : anneaux qui tournent puis se referment
+        const P = F.portal, k = Math.min(1, P.t * 2) * Math.min(1, (3.2 - P.t) * 1.5), r = 34 * k;
+        const gl = glow(F.col, 24); ctx.globalAlpha = 0.8 * k; ctx.drawImage(gl.c, P.x - r * 2, P.y - r * 2, r * 4, r * 4);
+        ctx.strokeStyle = rgba('#ffffff', 0.7 * k); ctx.lineWidth = 2;
+        for (let j = 0; j < 3; j++) { ctx.beginPath(); ctx.arc(P.x, P.y, r * (0.5 + j * 0.25), this.t * (3 + j) + j, this.t * (3 + j) + j + 3.6); ctx.stroke(); }
+        ctx.globalAlpha = 1;
+      }
+      if (F.state !== 'show' || !F.links) continue;
+      const M = F.mem, n = F.n, a = Math.min(1, F.st * 1.5) * (0.22 + 0.5 * (F.lock || 0));
+      ctx.strokeStyle = rgba(F.col, a); ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const A = M[i], B = M[(i + 1) % n];
+        if (!A || !B || A.dead || B.dead || A.path.ph !== 2 || B.path.ph !== 2) continue;
+        if ((A.x - B.x) ** 2 + (A.y - B.y) ** 2 > 75 * 75) continue;
+        ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y);
+      }
+      ctx.stroke();
+      // impulsion d'énergie qui parcourt la formation
+      const u = (F.T * 5) % n, i0 = Math.floor(u), A = M[i0], B = M[(i0 + 1) % n];
+      if (A && B && !A.dead && !B.dead && A.path.ph === 2 && B.path.ph === 2) {
+        const f = u - i0, x = A.x + (B.x - A.x) * f, y = A.y + (B.y - A.y) * f, gl = glow('#ffffff', 12);
+        ctx.globalAlpha = 0.9; ctx.drawImage(gl.c, x - 10, y - 10, 20, 20); ctx.globalAlpha = 1;
+      }
+    }
+  }
+  onBalletLock(F) { sfx.lock(); fx.ring(F.cx, F.cy, 20, F.R * 1.35, 0.55, F.col, 3); }
+  onBalletMorph(F) { sfx.morph(); fx.ring(F.cx, F.cy, 10, F.R * 1.1, 0.45, '#ffffff', 2); }
+  onBalletPanic(F) {
+    const L = F.leader;
+    this.msg('CHEF ABATTU ! LA FORMATION SE DISPERSE', '#9ff6ff', 15, 1.6);
+    this.addScore(3000 * (1 + this.diff * 0.5), L.x, L.y, true); haptic('tap');
+    for (const e of F.mem) if (e && !e.dead) e.flash = 0.25;
+  }
+  onBalletDone(F, killed, total) {
+    if (killed < total || this.state !== 'play') return;
+    const bonus = Math.round(800 * total * (1 + this.diff * 0.5));
+    this.msg('FORMATION ANÉANTIE !', '#ffffff', 22, 1.6, true);
+    this.addScore(bonus, F.cx, F.cy, true);
+    this.dropCoins(F.cx, F.cy, total * 1.6 * this.D.loot);
+    fx.ring(F.cx, F.cy, 20, 180, 0.6, '#ffffff', 4); sfx.perfect(); haptic('tap');
+  }
   drawEnemies(ground) {
     // ombre portée + fond sombre (volume et lisibilité)
     if (!ground) {
@@ -1227,6 +1311,7 @@ export class Game {
       ctx.globalAlpha = 1;
     }
     ctx.globalCompositeOperation = 'lighter';
+    if (!ground) this.drawBalletFx();
     this.drawGlows(ground);
     ctx.globalCompositeOperation = 'source-over';
     {
@@ -1268,10 +1353,10 @@ export class Game {
     for (const e of this.enemies) {
       if (e.dead || e.ground !== ground) continue;
       if (e.flash > 0) { const s = glow('#ffffff', 16); const r = e.r * e.scale * 1.4; ctx.globalAlpha = 0.75; ctx.drawImage(s.c, e.x - r, e.y - r, r * 2, r * 2); }
-      if (e.elite || e.carrier || e.nova) {
+      if (e.elite || e.carrier || e.nova || e.leader) {
         const r = e.r * e.scale + 7;
         ctx.globalAlpha = 0.9;
-        ctx.strokeStyle = e.nova ? `hsl(${(this.t * 300) % 360},100%,65%)` : e.elite ? '#ffd23f' : '#ff9d3c';
+        ctx.strokeStyle = e.nova ? `hsl(${(this.t * 300) % 360},100%,65%)` : e.elite ? '#ffd23f' : e.leader ? '#9ff6ff' : '#ff9d3c';
         ctx.lineWidth = 2; ctx.setLineDash([6, 5]); ctx.lineDashOffset = -this.t * 30;
         ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
       }

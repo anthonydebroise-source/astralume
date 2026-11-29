@@ -1,6 +1,7 @@
 // Vaisseau du joueur : contrôle au doigt (décalage), tir auto, bouclier, super mode, spéciale
 import { TAU, clamp, rand, damp, rgba, hslHex } from '../engine/math.js';
 import { view, ctx, setT, baseT, addShake, flash, hitstop } from '../engine/renderer.js';
+import { haptic } from '../engine/haptics.js';
 import { input } from '../engine/input.js';
 import { fx } from '../engine/particles.js';
 import { glow } from '../engine/sprites.js';
@@ -220,7 +221,7 @@ export class Player {
       this.switchShip(this.startId || 'etincelle');
     }
     this.inv = 2.2;
-    sfx.hurt();
+    sfx.hurt(); haptic('hit');
     flash('#ff2040', 0.4); addShake(0.45); hitstop(0.08);
     explode(this.x, this.y, 2, '#ff4f6e', '#ffffff', false);
     g.cancelBullets({ x: this.x, y: this.y, r: 110 }, false);

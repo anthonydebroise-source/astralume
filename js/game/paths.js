@@ -1,6 +1,7 @@
 // Trajectoires des ennemis
 import { view } from '../engine/renderer.js';
 import { ease, clamp } from '../engine/math.js';
+import { updateBallet } from '../levels/ballets.js';
 
 function bez(p, u, i) { // composante i (0 = x, 1 = y)
   const a = p[i], b = p[i + 2], c = p[i + 4], d = p[i + 6], v = 1 - u;
@@ -128,6 +129,7 @@ export function updatePath(e, dt, g) {
       }
       break;
     }
+    case 'ballet': updateBallet(e, dt, g); break;
     case 'orbit': {
       const sx = p.cx + Math.cos(p.a) * p.r, sy = p.cy + Math.sin(p.a) * p.r;
       if (p.t < p.inDur) {

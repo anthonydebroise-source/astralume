@@ -110,8 +110,7 @@ function initGL() {
     G = { cv, gl, sky: mk(VS_SKY, FS_SKY), quad: mk(VS_QUAD, FS_QUAD), pts: mk(VS_PTS, FS_PTS), line: mk(VS_LINE, FS_LINE), mesh: mk(VS_MESH, FS_MESH), tri: mk(VS_TRI, FS_TRI), quadBuf, scenes: new Map(), shown: false, lost: false };
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); G.lost = true; G.scenes.clear(); });
     cv.addEventListener('webglcontextrestored', () => { G = null; failed = false; cv.remove(); });
-    resize3D();
-    window.addEventListener('resize', () => setTimeout(resize3D, 60));
+    resize3D(); // ensuite, la taille est vérifiée au début de chaque rendu (jamais hors image : ça afficherait du noir)
   } catch (e) { console.warn('Décor 3D indisponible', e); failed = true; G = null; }
   return G;
 }
@@ -304,7 +303,7 @@ function modelM(x, y, z, s, rx, ry, rz) {
 export function bg3dRender(S, st) {
   if (!S || !G || G.lost) return false;
   const gl = G.gl;
-  if (G.cv.width !== Math.round(view.cssW * Math.min(2, view.dpr) * 0.8)) resize3D();
+  if (G.cv.width !== Math.round(view.cssW * Math.min(2, view.dpr) * 0.8) || G.cv.height !== Math.round(view.cssH * Math.min(2, view.dpr) * 0.8)) resize3D();
   bg3dShow(true);
   S.t = st.t; S.camY = st.camY;
   S.camX += ((st.camX || 0) - S.camX) * Math.min(1, (st.dt || 0.016) * 3);
@@ -471,7 +470,7 @@ function chunkProps(S, k) {
 export function bg3dRenderPlanet(S, st) {
   if (!S || !G || G.lost) return false;
   const gl = G.gl, bg = S.bg, CHh = 640;
-  if (G.cv.width !== Math.round(view.cssW * Math.min(2, view.dpr) * 0.8)) resize3D();
+  if (G.cv.width !== Math.round(view.cssW * Math.min(2, view.dpr) * 0.8) || G.cv.height !== Math.round(view.cssH * Math.min(2, view.dpr) * 0.8)) resize3D();
   bg3dShow(true);
   S.t = st.t; S.camX += ((st.camX || 0) * 0.6 - S.camX) * Math.min(1, (st.dt || 0.016) * 3);
   const W = G.cv.width, H = G.cv.height; gl.viewport(0, 0, W, H);

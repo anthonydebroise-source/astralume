@@ -14,7 +14,9 @@ export function makeCanvas(w, h) {
 
 // w,h en unités ; draw(g, w, h) dessine dans un repère en unités
 export function sprite(key, w, h, draw, res = 1) {
-  if (cacheRs !== view.rs) { cache.clear(); cacheRs = view.rs; }
+  // Baisse de résolution : on garde les sprites déjà nets (aucun recalcul = aucune saccade).
+  // On ne recalcule que si l'écran devient nettement plus fin que le cache.
+  if (view.rs > cacheRs * 1.2 || view.rs < cacheRs * 0.4) { cache.clear(); cacheRs = view.rs; }
   let s = cache.get(key);
   if (s) return s;
   const sc = Math.max(0.25, view.rs * res);

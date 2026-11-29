@@ -1,5 +1,6 @@
 // Boss modulaires : chaque partie détruite tombe (récupérable) et révèle une nouvelle attaque
 import { TAU, rand, angTo, angDiff, clamp, rgba, lighten, darken, ease, dist2 } from '../engine/math.js';
+import { haptic } from '../engine/haptics.js';
 import { view, ctx, setT, baseT, addShake, flash, hitstop } from '../engine/renderer.js';
 import { fx } from '../engine/particles.js';
 import { glow, sprite } from '../engine/sprites.js';
@@ -758,13 +759,13 @@ export class Boss {
       g.cancelBullets(null, true);
       g.clearHazards();
       this.rush = this.pounce = this.dashM = null;
-      sfx.roar();
+      sfx.roar(); haptic('big');
       return;
     }
     this.phase++; this.rage++;
     explode(p.x, p.y, 4, this.col.cg, this.col.c2);
     flash(this.col.cg, 0.35); hitstop(0.06);
-    sfx.partBreak();
+    sfx.partBreak(); haptic('break');
     g.spawnSalvage(p.x, p.y, Math.max(16, p.r), this.col, this.art);
     const w = this.woundAtt || WOUND[p.kind];
     this.wounds.push({ ox: p.ox, oy: p.oy, att: w, cd: 1.2, r: p.r, part: p });

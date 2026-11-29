@@ -1,6 +1,7 @@
 // Formations : transforme une description de vague en apparitions (position, délai, trajectoire)
 import { RNG } from '../engine/math.js';
 import { view } from '../engine/renderer.js';
+import { balletSpawns } from './ballets.js';
 
 // Courbes d'entrée (coordonnées normalisées : x∈[0,1] largeur, y∈[0,1] hauteur)
 const CURVES = [
@@ -166,6 +167,7 @@ export function formationSpawns(ev) {
       out.push({ d: 0, x: W * (side ? 0.8 : 0.2), y: -30, path: { k: 'snake', spd: 85, amp: W * 0.33, f: 0.9, x0: W / 2, side } });
       break;
     }
+    case 'ballet': return balletSpawns(ev, rng, choreo);
     case 'parade': { // Chorégraphie : entrées en boucles/spirales, puis formation qui ondule (plongeons si dangereuse)
       const rows = ev.rows || 3, cols = ev.cols || 6, types = ev.types || [ev.type];
       const danger = !!ev.danger, rowH = 38, top0 = top + 64;
@@ -213,7 +215,7 @@ export function formationSpawns(ev) {
 }
 
 // Trajectoires d'entrée chorégraphiées (polylignes échantillonnées dans le temps)
-function choreo(kind, m, W, H, top, danger, rng) {
+export function choreo(kind, m, W, H, top, danger, rng) {
   const N = 72, pts = [];
   const X = (x) => W * (0.5 + (x - 0.5) * m), Y = (y) => top + H * y;
   const low = danger ? 0.62 : 0.45; // les chorégraphies dangereuses descendent plus bas

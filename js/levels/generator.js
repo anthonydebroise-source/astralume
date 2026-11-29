@@ -15,8 +15,8 @@ const FORMS = {
   snake: ['snake'],
 };
 const COUNT = {
-  line: [7, 11], column: [7, 11], vee: [7, 11], pincer: [10, 14], circle: [8, 12], rain: [10, 15], grid: [9, 14], sides: [6, 9], zig: [5, 8],
-  arc: [7, 10], loop: [7, 10], pair: [2, 2], single: [1, 1], snake: [1, 1],
+  line: [8, 12], column: [8, 12], vee: [9, 13], pincer: [12, 16], circle: [10, 14], rain: [12, 18], grid: [12, 18], sides: [7, 10], zig: [6, 9],
+  arc: [8, 12], loop: [8, 12], pair: [2, 2], single: [1, 1], snake: [1, 1],
 };
 const M_COUNT = { line: [3, 5], column: [3, 5], pair: [2, 2], arc: [3, 5], sides: [3, 5], rain: [4, 6], single: [1, 1], pincer: [4, 6] };
 
@@ -183,8 +183,34 @@ function buildWaves(def, rng, forced, full) {
   if (full) { parades.push(1); if (def.L >= 4) parades.push(Math.floor(nW * 0.5)); if (def.L >= 10) parades.push(nW - 2); }
   else parades.push(0);
   let paradeN = 0;
+  // Ballets : grandes vagues de 16 à 34 aliens (entrées en figures, formes qui se transforment, salves synchronisées)
+  const ballets = [];
+  if (full) { ballets.push(1); if (def.L >= 3) ballets.push(Math.floor(nW * 0.48)); if (def.L >= 6) ballets.push(Math.floor(nW * 0.78)); }
+  const ENTRIES = rng.shuffle(['streams', 'helix', 'vortex', 'burst', 'sides', 'rain']);
+  const SHAPES1 = ['ring', 'grid', 'wave', 'chevron', 'rings', 'diamond'];
+  const SHAPES2 = ['star', 'galaxy', 'arms', 'cross', 'ring', 'rings', 'diamond', 'heart', 'crown', 'grid', 'chevron', 'wave'];
+  let balletN = 0;
   for (let w = 0; w < nW; w++) {
     const intensity = nW > 1 ? w / (nW - 1) : 1;
+    if (ballets.includes(w) && !armadas.includes(w) && !swarms.includes(w)) {
+      const danger = def.L > 2 && (balletN > 0 || def.L > 6) && rng.chance(0.5 + Math.min(0.3, prog / 300));
+      const n = Math.min(34, Math.round((def.L <= 2 ? 16 : def.L <= 6 ? 22 : prog > 100 ? 31 : prog > 40 ? 27 : 24) * Math.min(1.15, D.dens || 1)));
+      const plan = [rng.pick(SHAPES1)], np = def.L <= 2 ? 2 : rng.int(3, 4);
+      for (let k = 0; plan.length < np && k < 40; k++) { const sh = rng.pick(SHAPES2); if (!plan.includes(sh)) plan.push(sh); }
+      const sm = smalls.length ? smalls : ['globule'];
+      const A = rng.pick(sm), B = sm.length > 1 ? rng.pick(sm.filter((x) => x !== A)) : A;
+      const types = rng.chance(0.5) ? [A, B] : [A, B, A];
+      const leads = pool.filter((x) => ['meduse', 'nautile', 'glouton', 'cuirasse'].includes(x));
+      const leader = def.L >= 4 && rng.chance(0.55) ? (leads.length ? rng.pick(leads) : 'nautile') : null;
+      const attacks = danger ? rng.shuffle(['ripple', 'burst', 'dive', 'curtain']) : [rng.pick(['ripple', 'curtain'])];
+      const stay = 12 + plan.length * 2.5;
+      tl.push({ t, kind: 'wave', form: 'ballet', type: types[0], types, n, plan, entry: ENTRIES[balletN % ENTRIES.length], attacks, danger, stay, stepDur: (stay - 1) / plan.length, leader,
+        shooter: danger && prog > 12 ? rng.pick(['canonnier', 'mortier']) : null, shooterN: danger ? rng.int(3, 6) : 0, seed: rng.int(1, 1e9), carrier: true, big: n >= 24 });
+      tl.push({ t: t + 0.3, kind: 'radio', key: danger ? 'balletD' : 'ballet' });
+      balletN++;
+      t += stay * 0.75 + 5;
+      continue;
+    }
     if (parades.includes(w) && !armadas.includes(w) && !swarms.includes(w)) {
       const danger = def.L > 3 && (paradeN > 0 || rng.chance(0.3)) && rng.chance(0.45 + Math.min(0.35, prog / 300));
       const rows = def.L < 6 ? 3 : prog > 80 ? 4 : rng.int(3, 4), cols = prog > 60 ? 7 : 6;

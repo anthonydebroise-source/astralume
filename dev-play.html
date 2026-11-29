@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="css/style.css"></head>
 <body><div id="stage"><canvas id="game"></canvas><div id="ui"></div></div><div id="safe-probe"></div>
 <script type="module">
-import { initRenderer, ctx, view, updateCam, trackFrame } from './js/engine/renderer.js';
+import { initRenderer, ctx, view, updateCam, trackFrame, applyResize } from './js/engine/renderer.js';
 import { initInput, endFrameInput } from './js/engine/input.js';
 import { load, S } from './js/economy/save.js';
 import { buildLevel } from './js/levels/generator.js';
