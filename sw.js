@@ -1,8 +1,9 @@
 // Service worker : met tout le jeu en cache pour jouer hors ligne
-const VERSION = 'astralume-202611291047';
+const VERSION = 'astralume-202611291058';
 const ASSETS = [
   "./",
   "css/style.css",
+  "decors/LISEZMOI.md",
   "icons/icon-180.png",
   "icons/icon-192.png",
   "icons/icon-512.png",
@@ -17,9 +18,11 @@ const ASSETS = [
   "js/economy/data.js",
   "js/economy/economy.js",
   "js/economy/gacha.js",
+  "js/economy/mastery.js",
   "js/economy/quest.js",
   "js/economy/save.js",
   "js/economy/season.js",
+  "js/economy/unlocks.js",
   "js/engine/bg3d.js",
   "js/engine/gl3d.js",
   "js/engine/haptics.js",
@@ -42,6 +45,7 @@ const ASSETS = [
   "js/game/bossart4.js",
   "js/game/bossatt.js",
   "js/game/combo.js",
+  "js/game/customdecor.js",
   "js/game/droneart.js",
   "js/game/drones.js",
   "js/game/enemies.js",
@@ -53,6 +57,7 @@ const ASSETS = [
   "js/game/hypercar.js",
   "js/game/paths.js",
   "js/game/patterns.js",
+  "js/game/perks.js",
   "js/game/pickups.js",
   "js/game/player.js",
   "js/game/radio.js",

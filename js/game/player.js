@@ -17,6 +17,7 @@ import { explode } from './fx.js';
 
 const OFFSETS = [0, 40, 70, 100];
 let shadowSpr = null;
+const FAIR_UP = { crit: 2, hull: 1, shield: 1, arsenal: 2, nova: 2, magnet: 3, fortune: 3, luck: 2, charge: 3 };
 export const MAXW = 10; // niveaux de puissance (au-delà de 6 : même motif, dégâts et cadence accrus)
 
 export class Player {
@@ -26,21 +27,23 @@ export class Player {
     this.meta = SHIP_BY_ID[this.id];
     this.F = SHIP_FX[this.id];
     this.col = this.meta.color; this.col2 = this.meta.color2;
-    const st = shipStats(this.id);
+    const st = shipStats(this.id, g.def.fair);
     this.dmgMul0 = st.dmg; this.rateMul0 = st.rate; this.specMul = st.spec; this.chargeMul = st.charge; this.aw = st.aw; this.ev = st.ev || 0; this.escT = 0; this.aura = st.aura; this.auraT = 3;
-    this.crit = S.up.crit * 0.03;
+    // défis « équitables » (défi du jour, boss de la semaine) : mêmes réglages pour tous les pilotes
+    const U = g.def.fair ? FAIR_UP : S.up;
+    this.crit = U.crit * 0.03;
     // reliques de la Couronne (quête) : bonus permanents
-    const qb = this.qb = g.def.mode === 'duel' || g.def.mode === 'race' ? { dmg: 0, coins: 0, shield: 0, drone: 0, hull: 0, charge: 0 } : questBonus();
-    this.maxHp = g.def.glass ? 1 : 3 + S.up.hull + qb.hull;
+    const qb = this.qb = g.def.mode === 'duel' || g.def.mode === 'race' || g.def.fair ? { dmg: 0, coins: 0, shield: 0, drone: 0, hull: 0, charge: 0 } : questBonus();
+    this.maxHp = g.def.glass ? 1 : 3 + U.hull + qb.hull;
     this.hp = this.maxHp;
-    this.shield = g.def.glass ? 0 : S.up.shield + qb.shield + (o.boosts.shield ? 1 : 0);
+    this.shield = g.def.glass ? 0 : U.shield + qb.shield + (o.boosts.shield ? 1 : 0);
     this.dmgMul0 *= 1 + qb.dmg; this.chargeMul *= 1 + qb.charge;
-    this.wlvl = clamp(1 + S.up.arsenal + (o.boosts.power ? 2 : 0), 1, MAXW);
+    this.wlvl = clamp(1 + U.arsenal + (o.boosts.power ? 2 : 0), 1, MAXW);
     this.gauge = 0.3;
-    this.superMax = 8 + S.up.nova;
+    this.superMax = 8 + U.nova;
     this.super = o.boosts.nova ? 6 : 0;
     this.magnetT = 0;
-    this.magR = 120 * (1 + 0.2 * S.up.magnet);
+    this.magR = 120 * (1 + 0.2 * U.magnet);
     this.x = view.w / 2; this.y = view.h + 60;
     this.tx = this.x; this.ty = view.h - view.safeB - 150;
     this.inv = 2.5; this.alive = true; this.r = 6;
@@ -60,15 +63,15 @@ export class Player {
     if (this.id === 'lance') sfx.laser(false);
     this.id = id; this.meta = SHIP_BY_ID[id]; this.F = SHIP_FX[id];
     this.col = this.meta.color; this.col2 = this.meta.color2;
-    const st = shipStats(id);
+    const st = shipStats(id, this.g.def.fair);
     this.dmgMul0 = st.dmg * (1 + this.qb.dmg); this.rateMul0 = st.rate; this.specMul = st.spec; this.chargeMul = st.charge * (1 + this.qb.charge); this.aw = st.aw; this.ev = st.ev || 0; this.aura = st.aura; this.auraT = 2;
     this.beams.length = 0; this.blades.length = 0; this.special = null;
     this.phoenix = id === 'phenix' ? 1 : 0;
     this.wcd = 0.15; this.inv = Math.max(this.inv, 1.2);
     this.vol.col = this.col;
   }
-  get dmgMul() { return this.dmgMul0 * (this.super > 0 ? 1.8 : 1); }
-  get rateMul() { return this.rateMul0 * (this.super > 0 ? 1.35 : 1); }
+  get dmgMul() { const P = this.g.perks; return this.dmgMul0 * (P && P.dmg ? 1 + 0.15 * P.dmg : 1) * (this.super > 0 ? 1.8 : 1); }
+  get rateMul() { const P = this.g.perks; return this.rateMul0 * (P && P.rate ? 1 + 0.15 * P.rate : 1) * (this.super > 0 ? 1.35 : 1); }
   effLvl() { return Math.min(MAXW, this.wlvl + (this.super > 0 ? 2 : 0)); }
 
   update(dt) {

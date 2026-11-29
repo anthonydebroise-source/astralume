@@ -46,7 +46,7 @@ function shapeXY(s, i, n, R, T) {
     }
     case 'wave': {
       const rows = n > 16 ? 2 : 1, per = Math.ceil(n / rows), r = Math.floor(i / per), c = i % per;
-      return [(per > 1 ? c / (per - 1) - 0.5 : 0) * R * 2.1, r * 42 - (rows - 1) * 21 + Math.sin(c * 0.8 + T * 2.4 + r * 1.7) * 20];
+      return [(per > 1 ? c / (per - 1) - 0.5 : 0) * R * 1.95, r * 42 - (rows - 1) * 21 + Math.sin(c * 0.8 + T * 2.4 + r * 1.7) * 20];
     }
     case 'heart': {
       const t = (i / n) * TAU, k = R / 17;
@@ -79,7 +79,7 @@ export function balletSpawns(ev, rng, choreo) {
   const W = view.w, H = view.h, top = view.safeT;
   const n = ev.n, out = [];
   const F = {
-    n, R: Math.min(W * 0.4, 150), cx: W / 2, cy: top + H * 0.25, cx0: W / 2, cy0: top + H * 0.25, rot: 0, rotW: (rng.chance(0.5) ? 1 : -1) * rng.range(0.25, 0.45),
+    n, R: Math.min(W * 0.36, 142), cx: W / 2, cy: top + H * 0.25, cx0: W / 2, cy0: top + H * 0.25, rot: 0, rotW: (rng.chance(0.5) ? 1 : -1) * rng.range(0.25, 0.45),
     plan: ev.plan || ['ring', 'star', 'galaxy'], step: 0, mt: 1, stepDur: ev.stepDur || 5.2, state: 'gather', T: 0, st: 0, lt: null,
     danger: !!ev.danger, attacks: ev.attacks || ['ripple'], ai: 0, acd: 2.2, stay: ev.stay || 16, mem: [], leader: null, total: n + (ev.leader ? 1 : 0),
     entry: ev.entry || 'streams', reg: false, links: ev.links !== false, col: null, portal: null,
@@ -143,7 +143,7 @@ function ctrl(F, g, dt) {
   if (!F.reg) { F.reg = true; F.col = g.pal.eglow; (g.ballets || (g.ballets = [])).push(F); }
   if (F.portal) F.portal.t += fdt;
   F.rot += F.rotW * fdt * (F.state === 'show' ? 1 : 0.4);
-  F.cx = F.cx0 + Math.sin(F.T * 0.45) * view.w * 0.08; F.cy = F.cy0 + Math.sin(F.T * 0.7) * 10;
+  F.cx = F.cx0 + Math.sin(F.T * 0.45) * view.w * 0.05; F.cy = F.cy0 + Math.sin(F.T * 0.7) * 10;
   if (F.mt < 1) F.mt = Math.min(1, F.mt + fdt / 1.3);
   const alive = F.mem.filter((e) => e && !e.dead);
   if (F.state === 'gather') {

@@ -5,6 +5,7 @@ import { view, ctx, baseT } from '../engine/renderer.js';
 import { makeCanvas, glow } from '../engine/sprites.js';
 import { nebulaTexture, gasGiant, rockyMoon, rockSprite, cloudSprite, stationSprite, hiveSprite, monolithSprite, Terrain } from './bgart.js';
 import { bg3dScene, bg3dRender, bg3dShow, bg3dAvailable, bg3dPlanetScene, bg3dRenderPlanet } from '../engine/bg3d.js';
+import { customDecor } from './customdecor.js';
 import { S as SAVE } from '../economy/save.js';
 
 const GROUND_FOR_SPACE = { nebula: 'rock', amber: 'rock', reef: 'coral', hive: 'flesh', quantum: 'grid', heart: 'flesh' };
@@ -40,7 +41,9 @@ export class Background {
     // décor spatial en vraie 3D (WebGL) quand c'est possible
     this.g3 = null; this.g3cam = 0; this.swayX = 0;
     this.g3p = null;
-    if ((SAVE.settings.quality || 'auto') !== 'low') {
+    this.custom = customDecor((def.world && def.world.w) + 1); // images fournies (prioritaires)
+    if (this.custom) this.customOff = this.custom.layers.map(() => 0);
+    if (!this.custom && (SAVE.settings.quality || 'auto') !== 'low') {
       try { if (bg3dAvailable()) { if (!this.planet) this.g3 = bg3dScene(this.def); else if (this.terrain) this.g3p = bg3dPlanetScene(this.def, this); } } catch (e) { console.warn(e); this.g3 = this.g3p = null; }
     }
   }
@@ -339,6 +342,7 @@ export class Background {
     const sp = speed * (1 + this.warp * 6);
     this.g3cam += dt * 135 * sp; this.g3sp = sp; this.g3dt = dt;
     this.scroll += dt * 58 * sp;
+    if (this.custom) this.custom.layers.forEach((l, i) => { this.customOff[i] = (this.customOff[i] + dt * l.v * sp); });
     for (const s of this.stars) s.off = (s.off + dt * s.v * 1.6 * sp) % s.h;
     if (this.side) this.sideOff = (this.sideOff + dt * 90 * sp) % this.side.H;
     if (this.neb) this.nebOff = ((this.nebOff || 0) + dt * 16 * sp) % this.NH;
@@ -411,6 +415,19 @@ export class Background {
     while (y < view.h) { ctx.drawImage(n, 0, y, view.w, H); y += H; }
   }
   draw() {
+    if (this.custom) { // décor en images : couches tuilées verticalement, défilement en parallaxe
+      bg3dShow(false); baseT();
+      ctx.fillStyle = this.pal.bg0; ctx.fillRect(0, 0, view.w, view.h);
+      this.custom.layers.forEach((l, i) => {
+        const im = l.img, h = view.w * (im.naturalHeight / im.naturalWidth);
+        let y = (this.customOff[i] % h) - h;
+        ctx.globalAlpha = l.a; if (l.add) ctx.globalCompositeOperation = 'lighter';
+        while (y < view.h) { ctx.drawImage(im, 0, y, view.w, h + 0.5); y += h; }
+        ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      });
+      if (this.custom.tint) { ctx.fillStyle = rgba(this.pal.bg0, this.custom.tint); ctx.fillRect(0, 0, view.w, view.h); } // un voile sombre garde les tirs lisibles
+      return;
+    }
     if (this.g3 && bg3dRender(this.g3, { t: this.t, camY: this.g3cam, camX: this.swayX, dt: this.g3dt, speed: this.g3sp || 1 })) {
       // le fond 3D est dessiné sous le canvas du jeu : on ne garde ici que les éléments proches
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);

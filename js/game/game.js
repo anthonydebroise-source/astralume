@@ -19,6 +19,7 @@ import { haptic } from '../engine/haptics.js';
 import { explode, hitSpark, deflect, sparkle, cancelPop } from './fx.js';
 import { formationSpawns, coinPattern } from '../levels/formations.js';
 import { balletsCheck } from '../levels/ballets.js';
+import { perkBullet, updatePerks, perkKill, drawPerks, rollPerks, applyPerk } from './perks.js';
 import { endlessChunk } from '../levels/generator.js';
 import { radioLine } from './radio.js';
 import { S } from '../economy/save.js';
@@ -236,6 +237,7 @@ export class Game {
     clearParticles();
     this.capGot = new Set(); this.capHold = null;
     this.capPlan = o.noCapsules ? [] : this.makeCapPlan();
+    if (def.perks && def.mode === 'endless') this.later(3.4, () => this.offerPerks('AMÉLIORATION DE DÉPART'));
     this.waveN = 0; this.rushKills = 0;
     if (def.mode === 'rush') { this.rushQ = def.rush.slice(); this.rushN = 0; this.rushWait = false; for (const b of this.rushQ) prebakeBoss(this, b.arch, false); }
     // pré-rendu des pièces du boss (évite un à-coup à son arrivée)
@@ -288,7 +290,7 @@ export class Game {
     if (this.ebs.length > 650 || this.def.noFireAll) return null;
     const K = BK[kind] || BK.orb;
     const color = (o && o.color) || (kind === 'needle' || kind === 'shard' ? this.pal.bullet2 : this.pal.bullet);
-    const m = this.D.bspd;
+    const m = this.D.bspd * (this.perks && this.perks.slow ? 1 - 0.12 * this.perks.slow : 1);
     const b = { x, y, vx: vx * m, vy: vy * m, kind, r: K.r, grav: K.grav || 0, t: 0, dead: false, orient: K.orient, spr: ebSprite(kind, color), color };
     this.ebs.push(b);
     return b;
@@ -299,6 +301,7 @@ export class Game {
     const color = (o && o.color) || (p.super > 0 ? RAINBOW[Math.floor(this.t * 12) % 6] : o && o.ghost ? '#c8a2ff' : p.col);
     const b = { x, y, vx, vy, dmg, kind, r: 5, life: 1.4, t: 0, pierce: 0, hits: null, dead: false, color, homing: 0, bounce: 0, split: 0, accel: 0, splash: 0 };
     if (o) Object.assign(b, o);
+    if (this.perks) perkBullet(this, b);
     if (kind === 'flame') { b.r = b.big ? 12 : 7; }
     if (kind === 'wave') b.x0 = x;
     if (b.pierce) b.hits = [];
@@ -435,6 +438,7 @@ export class Game {
       // survie : de nouvelles capsules à reprendre aux aliens, pour changer encore de vaisseau
       if (!this.capPlan.length) { if (Math.random() < 0.75) this.capPlan.push({ at: 0, kind: 'shipcap' }); if (Math.random() < 0.5) this.capPlan.push({ at: 0, kind: 'dronecap' }); }
       this.later(2, () => this.msg('MENACE NIVEAU ' + (d.endlessK + 1) + ' !', '#ff8aa8', 20, 1.6));
+      if (d.perks) this.later(3.6, () => this.offerPerks('MENACE NIVEAU ' + (d.endlessK + 1)));
     }
     if (d.mode === 'rush' && !this.boss && !this.rushWait && this.dirT > 3) {
       if (this.rushQ.length) {
@@ -542,6 +546,7 @@ export class Game {
     const size = (CLS_SIZE[T.cls] || 1) + (e.elite ? 1 : 0);
     if (!silent || e.data.pop) explode(e.x, e.y, size, e.cg, e.c2, !e.ground);
     if (!silent && (T.cls === 'l' || e.elite || e.cap)) haptic('tap');
+    if (this.perks && e.primary) perkKill(this);
     if (T.death) T.death(e, this);
     if (silent && !e.data.pop) return;
     if (e.data.pop) return;
@@ -588,7 +593,7 @@ export class Game {
     const p = this.player;
     switch (k.kind) {
       case 'coin':
-        this.stats.coins += k.v; this.stats.score += 10;
+        this.stats.coins += k.v * (this.perks && this.perks.magnet ? 1 + 0.2 * this.perks.magnet : 1); this.stats.score += 10;
         this.coinStreak = this.coinStreakT > 0 ? this.coinStreak + 1 : 0; this.coinStreakT = 0.5;
         sfx.coin(this.coinStreak);
         this.hud.bump = 1;
@@ -803,6 +808,7 @@ export class Game {
         }
         break;
       }
+      case 'perk': this.later(0.2, () => this.offerPerks(ev.title)); break;
       case 'end': this.timelineDone = true; break;
     }
   }
@@ -962,6 +968,7 @@ export class Game {
     this.buildTargets();
     this.beamsDraw.length = 0;
     this.player.update(dt);
+    if (this.perks) updatePerks(this, dt);
     for (const d of this.drones) d.update(dt);
     if (this.drones.some((d) => d.dead)) this.drones = this.drones.filter((d) => !d.dead);
     this.updatePB(dt);
@@ -1214,6 +1221,7 @@ export class Game {
     if (this.vs) this.vs.draw(this);
     for (const d of this.drones) d.draw();
     this.player.draw();
+    if (this.perks) drawPerks(this);
     drawParticles(false);
     ctx.globalCompositeOperation = 'lighter';
     drawParticles(true);
@@ -1533,6 +1541,16 @@ export class Game {
       ctx.beginPath(); ctx.arc(d.x, d.y, d.r + 8 + p * 4, 0, TAU); ctx.stroke();
       setT(d.x, d.y - d.r - 14); drawPart(ctx, 6); baseT();
     }
+  }
+  // Amélioration « 1 parmi 3 » (modes de score) : le jeu se fige pendant le choix
+  offerPerks(title) {
+    if (!this.def.perks || !this.onPerkChoice || this.finished) return;
+    if (this.perkOpen) { this.later(1, () => this.offerPerks(title)); return; }
+    if (this.state !== 'play' || this.paused || this.boss && this.boss.state === 'dying') { this.later(1, () => this.offerPerks(title)); return; }
+    const opts = rollPerks(this);
+    if (!opts.length) return;
+    this.perkOpen = true; this.paused = true; sfx.laser(false);
+    this.onPerkChoice(opts, title || 'AMÉLIORATION', (id) => { this.perkOpen = false; if (id) applyPerk(this, id); this.resume(); });
   }
   pause() { if (this.state !== 'play' && this.state !== 'clear') return; this.paused = true; sfx.laser(false); if (this.onPause) this.onPause(); }
   resume() { this.paused = false; this.ignoreTouch = false; }

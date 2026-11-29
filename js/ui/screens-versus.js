@@ -17,6 +17,16 @@ const topbar = (title) => h('div', { class: 'topbar' }, iconBtn(SVG.back, back, 
 const pad = (n) => String(Math.max(0, Math.round(n))).padStart(8, '0');
 
 // Partage d'un défi : feuille de partage iPhone, sinon presse-papiers, sinon code affiché
+// Défi du jour : on partage son score ; l'ami qui ouvre le lien joue le MÊME défi et voit le score à battre
+export async function shareDaily(d) {
+  const name = (S.pseudo || 'Pilote').replace(/[.#]/g, '');
+  const url = location.origin + location.pathname + '#daily=' + d.day + '.' + d.score + '.' + encodeURIComponent(name);
+  const text = `Défi du jour Astralume : ${pad(d.score)} points ! Même secteur pour tout le monde… bats-moi !`;
+  if (navigator.share) { try { await navigator.share({ title: 'Astralume — Défi du jour', text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(text + ' ' + url); toast('Lien copié !', 'Colle-le dans un message à tes amis.'); return; } catch (e) { /* affichage du lien */ }
+  const ta = h('textarea', { class: 'code-box', readonly: true, rows: 4 }); ta.value = url;
+  modal([h('h2', { class: 'pink-t' }, 'Ton score du jour'), h('p', { class: 'center muted' }, 'Copie ce lien et envoie-le :'), ta]);
+}
 export async function shareDuel(codeP, score) {
   const code = await codeP;
   if (!code) return;
@@ -149,6 +159,7 @@ export function versusPanel(R) {
       V.rows = [me, ...[...app.live.peers.values()].map((p, i) => ({ name: p.name, score: p.score || 0, color: ['#ff4fd8', '#ffd23f', '#7dff9a'][i % 3], live: !p.done }))].sort((a, b) => b.score - a.score);
     }
     V.rows.forEach((r, i) => box.append(h('div', { class: 'vs-row' + (r.me ? ' me' : '') }, h('span', { class: 'vs-rank' }, i + 1), h('span', { class: 'vs-name', style: `color:${r.color}` }, r.name + (r.live ? ' · en course…' : '')), h('b', null, pad(r.score)))));
+    if (V.kind === 'daily') box.append(h('div', { class: 'row', style: 'margin-top:8px;gap:6px;flex-wrap:wrap' }, btn('📨 PARTAGER MON SCORE', 'primary', () => shareDaily(V.daily))));
     if (V.kind === 'duel' && V.code) {
       box.append(h('div', { class: 'row', style: 'margin-top:8px;gap:6px;flex-wrap:wrap' },
         btn(V.rival ? '📨 Défier à mon tour' : '📨 ENVOYER LE DÉFI', 'primary', () => shareDuel(V.code, R.score))));

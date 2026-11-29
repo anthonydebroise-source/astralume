@@ -14,17 +14,20 @@ import { seasonGain } from './economy/season.js';
 import { DIFFS, SHIPS } from './economy/data.js';
 import { SHARD_COLORS } from './game/art.js';
 for (const sh of SHIPS) SHARD_COLORS[sh.id] = sh.color;
-import { buildLevel, buildEndless, buildBossRush, buildWeekly, buildDuel, weekIndex, WEEKLY } from './levels/generator.js';
+import { buildLevel, buildEndless, buildBossRush, buildWeekly, buildDuel, weekIndex, WEEKLY, buildDaily, buildWeeklyBoss, weeklyBossOf } from './levels/generator.js';
 import { Versus, encodeDuel, decodeDuel } from './net/ghost.js';
 import { dayNumber } from './engine/math.js';
 import { Game } from './game/game.js';
 import { app } from './app.js';
 import { ui, go, show, clearScreens, menuUpdate, menuDraw, initUINotifications } from './ui/ui.js';
-import { pauseMenu, continueMenu, briefingMenu } from './ui/screens-main.js';
+import { pauseMenu, continueMenu, briefingMenu, perkMenu } from './ui/screens-main.js';
 import './ui/screens-meta.js';
 import './ui/screens-versus.js';
 import './ui/screens-quest.js';
 import { isLit } from './economy/quest.js';
+import { loadCustomDecor } from './game/customdecor.js';
+loadCustomDecor();
+import { addMastery, markPerfect, masteryOf } from './economy/mastery.js';
 
 // ---------- Démarrage ----------
 load();
@@ -61,11 +64,13 @@ app.startLevel = (L, diff, boosts = {}) => {
 app.startMode = (mode) => {
   ensureAudio(); clearScreens(); resetInput(); clearParticles();
   const Lb = Math.min(320, S.maxLevel);
-  const def = mode === 'endless' ? buildEndless(Lb) : mode === 'rush' ? buildBossRush(Lb) : buildWeekly(Lb, weekIndex(dayNumber()));
+  const def = mode === 'endless' ? buildEndless(Lb) : mode === 'rush' ? buildBossRush(Lb) : mode === 'daily' ? buildDaily(dayNumber()) : mode === 'wboss' ? buildWeeklyBoss(weekIndex(dayNumber())) : buildWeekly(Lb, weekIndex(dayNumber()));
   const g = new Game(def, { ship: 'etincelle', drones: [], boosts: {} });
   g.onEnd = (res) => endLevel(res);
-  g.onDeath = (game) => { if (def.mode === 'endless') setTimeout(() => game.finish(false), 900); else continueMenu(game); };
+  // défis à score (jour, semaine, survie) : pas de seconde chance, sinon les scores ne sont plus comparables
+  g.onDeath = (game) => { if (def.mode === 'endless' || def.fair) setTimeout(() => game.finish(false), 900); else continueMenu(game); };
   g.onPause = () => pauseMenu(g);
+  g.onPerkChoice = (opts, title, done) => perkMenu(opts, title, done);
   app.game = g;
   lastLevel = { mode };
 };
@@ -136,6 +141,30 @@ function endMode(res) {
     if (w >= 30) chest = 'prism';
     line = `Vague atteinte : ${w}` + (w > best.n ? ' · NOUVEAU RECORD !' : ` · record ${best.n}`);
     best.n = Math.max(best.n, w);
+  } else if (def.mode === 'daily') {
+    // médailles du jour : bronze = terminé, argent = 85 % des aliens abattus, or = sans perdre de cœur
+    const day = def.daily, D0 = S.dailyCh && S.dailyCh.day === day ? S.dailyCh : { day, best: 0, medals: 0, tries: 0 };
+    D0.tries++;
+    const ratio = st.spawned ? st.primaryKills / st.spawned : 0;
+    const medals = !victory ? 0 : st.hullHits === 0 ? 3 : ratio >= 0.85 ? 2 : 1;
+    const MN = ['', 'BRONZE', 'ARGENT', 'OR'];
+    for (let m = D0.medals + 1; m <= medals; m++) { if (m === 1) { bonus.coins += 400; chest = 'astral'; } if (m === 2) bonus.gems += 5; if (m === 3) { bonus.gems += 10; bonus.crystals += 20; } }
+    const sc = Math.round(st.score || 0);
+    line = medals ? `Médaille ${MN[medals]}` + (medals > D0.medals ? ' · nouvelle récompense !' : '') : 'Défi non terminé : retente ta chance !';
+    if (sc > D0.best) line += ' · record du jour';
+    D0.best = Math.max(D0.best, sc); D0.medals = Math.max(D0.medals, medals);
+    S.dailyCh = D0;
+    versus = { kind: 'daily', win: null, rows: [{ name: app.pseudo(), score: sc, color: '#38f2ff', me: true }].concat(S.dailyRival && S.dailyRival.day === day ? [{ name: S.dailyRival.name, score: S.dailyRival.score, color: '#ff4fd8' }] : []).sort((a, b) => b.score - a.score), code: null, daily: { day, score: sc } };
+  } else if (def.mode === 'wboss') {
+    const wk = def.wk, W0 = S.wboss && S.wboss.wk === wk ? S.wboss : { wk, best: 0, done: false, badges: (S.wboss && S.wboss.badges) || 0 };
+    const secs = Math.round((g.bossT || 0) * 10) / 10;
+    if (victory) {
+      if (!W0.done) { W0.done = true; W0.badges = (W0.badges || 0) + 1; chest = 'astral'; bonus.gems = 15; bonus.crystals = 30; line = `${weeklyBossOf(wk).name} terrassé en ${secs} s : insigne gagné !`; }
+      else line = `Terrassé en ${secs} s` + (!W0.best || secs < W0.best ? ' · NOUVEAU RECORD !' : ` · record ${W0.best} s`);
+      W0.best = W0.best ? Math.min(W0.best, secs) : secs;
+      bonus.coins = 600;
+    } else line = 'Le colosse tient bon… retente ta chance !';
+    S.wboss = W0;
   } else if (def.mode === 'rush') {
     const k = g.rushKills;
     bonus.crystals = 12 * k; bonus.gems = 2 * k; shardsN = 4 * k; bonus.coins = 300 * k;
@@ -149,6 +178,9 @@ function endMode(res) {
     else line = victory ? 'Événement déjà gagné cette semaine' : 'Retente ta chance !';
     bonus.coins = victory ? 500 : 0;
   }
+  const shipUsed = (g && g.player && g.player.startId) || 'etincelle';
+  const mUp = def.mode === 'duel' || def.mode === 'race' ? null : addMastery(shipUsed, st.primaryKills + (victory ? 40 : 10));
+  const mastery = def.mode === 'duel' || def.mode === 'race' ? null : { ship: shipUsed, ...masteryOf(shipUsed), up: !!mUp };
   const score = Math.round(st.score || 0), prevHi = best.score, record = score > prevHi;
   best.score = Math.max(best.score, score);
   S.modeBest[def.mode] = best;
@@ -166,7 +198,7 @@ function endMode(res) {
   const xpTo = S.pilot.lvl > lvlFrom ? 1 : S.pilot.xp / xpNeeded(S.pilot.lvl);
   checkAchievements(); save();
   app.game = null; clearParticles();
-  show('results', { victory: def.mode === 'endless' ? true : victory, stars: 0, def, stats: st, got, bonus, first: false, chest, newStarCrystals: 0, shardsN, shardShip: S.ship, score, prevHi, record, rank: null, modeLine: line, versus, seasonPts, xp, lvlFrom, xpFrom, xpTo, levelUps });
+  show('results', { victory: def.mode === 'endless' ? true : victory, stars: 0, def, stats: st, got, bonus, first: false, chest, newStarCrystals: 0, shardsN, shardShip: S.ship, score, prevHi, record, rank: null, modeLine: line, versus, seasonPts, xp, lvlFrom, xpFrom, xpTo, levelUps, mastery });
 }
 function endLevel(res) {
   if (res.def.mode) { endMode(res); return; }
@@ -200,6 +232,11 @@ function endLevel(res) {
     else if (first) shardsN = 2 + d;
     else if (Math.random() < 0.25 + 0.15 * d) shardsN = 1 + d;
   }
+  // Secteur parfait (sans perdre de cœur) et maîtrise du vaisseau
+  const perfectNew = victory && st.hullHits === 0 && markPerfect(L);
+  if (perfectNew) bonus.gems += 2;
+  const mUp = addMastery(S.ship, st.primaryKills + (victory ? 60 : 15) + (victory && st.hullHits === 0 ? 60 : 0) + (def.kind === 'boss' && victory ? 80 : 0));
+  const mastery = { ship: S.ship, ...masteryOf(S.ship), up: !!mUp };
   const total = {};
   for (const k of ['coins', 'crystals', 'gems', 'parts']) total[k] = got[k] + bonus[k];
   if (shardsN) total.shards = { [S.ship]: shardsN };
@@ -239,7 +276,7 @@ function endLevel(res) {
   app.game = null;
   clearParticles();
   const questNew = qk && victory ? [0, 1, 2].filter((c) => !qBefore[c] && isLit(qk, c)).length > 0 : false;
-  show('results', { victory, stars: res.stars, def, stats: st, got, bonus, first, chest, newStarCrystals, shardsN, shardShip: S.ship, score, prevHi, record, rank, seasonPts, xp, lvlFrom, xpFrom, xpTo, levelUps, questNew });
+  show('results', { victory, stars: res.stars, def, stats: st, got, bonus, first, chest, newStarCrystals, shardsN, shardShip: S.ship, score, prevHi, record, rank, seasonPts, xp, lvlFrom, xpFrom, xpTo, levelUps, questNew, perfectNew, mastery });
 }
 
 // ---------- Boucle ----------
@@ -280,6 +317,12 @@ if ('serviceWorker' in navigator && !location.search.includes('nosw')) {
 // Lancement
 const boot = document.getElementById('boot');
 // Lien de défi reçu (…#duel=CODE) : on propose directement le duel
+// Score du jour partagé par un ami (…#daily=JOUR.SCORE.NOM) : il devient le score à battre
+if (location.hash.startsWith('#daily=')) {
+  const [d0, sc, nm] = location.hash.slice(7).split('.');
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignoré */ }
+  if (+d0 === dayNumber() && +sc > 0) { S.dailyRival = { day: +d0, score: Math.min(99999999, +sc), name: decodeURIComponent(nm || 'Un ami').slice(0, 16) }; saveSoon(); setTimeout(() => go('modes'), 600); }
+}
 if (location.hash.startsWith('#duel=')) {
   const code = location.hash.slice(6);
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignoré */ }

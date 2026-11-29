@@ -149,6 +149,26 @@ function countFor(type, form, rng, D, intensity) {
   return Math.round(rng.int(r[0], r[1]) * D.dens * (0.85 + intensity * 0.3));
 }
 
+// Ballet : grande vague de 16 à 34 aliens (entrée en figures, formes successives, salves synchronisées)
+const SHAPES1 = ['ring', 'grid', 'wave', 'chevron', 'rings', 'diamond'];
+const SHAPES2 = ['star', 'galaxy', 'arms', 'cross', 'ring', 'rings', 'diamond', 'heart', 'crown', 'grid', 'chevron', 'wave'];
+export const BALLET_ENTRIES = ['streams', 'helix', 'vortex', 'burst', 'sides', 'rain'];
+function balletEv(def, rng, t, danger, pool, smalls, entry, big = 1) {
+  const D = def.D, prog = D.prog;
+  const n = Math.min(34, Math.round((def.L <= 2 ? 16 : def.L <= 6 ? 22 : prog > 100 ? 31 : prog > 40 ? 27 : 24) * Math.min(1.15, D.dens || 1) * big));
+  const plan = [rng.pick(SHAPES1)], np = def.L <= 2 ? 2 : rng.int(3, 4);
+  for (let k = 0; plan.length < np && k < 40; k++) { const sh = rng.pick(SHAPES2); if (!plan.includes(sh)) plan.push(sh); }
+  const sm = smalls.length ? smalls : ['globule'];
+  const A = rng.pick(sm), B = sm.length > 1 ? rng.pick(sm.filter((x) => x !== A)) : A;
+  const types = rng.chance(0.5) ? [A, B] : [A, B, A];
+  const leads = pool.filter((x) => ['meduse', 'nautile', 'glouton', 'cuirasse'].includes(x));
+  const leader = def.L >= 4 && rng.chance(0.55) ? (leads.length ? rng.pick(leads) : 'nautile') : null;
+  const attacks = danger ? rng.shuffle(['ripple', 'burst', 'dive', 'curtain']) : [rng.pick(['ripple', 'curtain'])];
+  const stay = 12 + plan.length * 2.5;
+  return { t, kind: 'wave', form: 'ballet', type: types[0], types, n, plan, entry: entry || rng.pick(BALLET_ENTRIES), attacks, danger, stay, stepDur: (stay - 1) / plan.length, leader,
+    shooter: danger && prog > 12 ? rng.pick(['canonnier', 'mortier']) : null, shooterN: danger ? rng.int(3, 6) : 0, seed: rng.int(1, 1e9), carrier: true, big: n >= 24 };
+}
+
 function buildWaves(def, rng, forced, full) {
   const tl = def.timeline, D = def.D, W = def.world;
   const prog = D.prog;
@@ -187,26 +207,15 @@ function buildWaves(def, rng, forced, full) {
   const ballets = [];
   if (full) { ballets.push(1); if (def.L >= 3) ballets.push(Math.floor(nW * 0.48)); if (def.L >= 6) ballets.push(Math.floor(nW * 0.78)); }
   const ENTRIES = rng.shuffle(['streams', 'helix', 'vortex', 'burst', 'sides', 'rain']);
-  const SHAPES1 = ['ring', 'grid', 'wave', 'chevron', 'rings', 'diamond'];
-  const SHAPES2 = ['star', 'galaxy', 'arms', 'cross', 'ring', 'rings', 'diamond', 'heart', 'crown', 'grid', 'chevron', 'wave'];
   let balletN = 0;
   for (let w = 0; w < nW; w++) {
     const intensity = nW > 1 ? w / (nW - 1) : 1;
     if (ballets.includes(w) && !armadas.includes(w) && !swarms.includes(w)) {
       const danger = def.L > 2 && (balletN > 0 || def.L > 6) && rng.chance(0.5 + Math.min(0.3, prog / 300));
-      const n = Math.min(34, Math.round((def.L <= 2 ? 16 : def.L <= 6 ? 22 : prog > 100 ? 31 : prog > 40 ? 27 : 24) * Math.min(1.15, D.dens || 1)));
-      const plan = [rng.pick(SHAPES1)], np = def.L <= 2 ? 2 : rng.int(3, 4);
-      for (let k = 0; plan.length < np && k < 40; k++) { const sh = rng.pick(SHAPES2); if (!plan.includes(sh)) plan.push(sh); }
-      const sm = smalls.length ? smalls : ['globule'];
-      const A = rng.pick(sm), B = sm.length > 1 ? rng.pick(sm.filter((x) => x !== A)) : A;
-      const types = rng.chance(0.5) ? [A, B] : [A, B, A];
-      const leads = pool.filter((x) => ['meduse', 'nautile', 'glouton', 'cuirasse'].includes(x));
-      const leader = def.L >= 4 && rng.chance(0.55) ? (leads.length ? rng.pick(leads) : 'nautile') : null;
-      const attacks = danger ? rng.shuffle(['ripple', 'burst', 'dive', 'curtain']) : [rng.pick(['ripple', 'curtain'])];
-      const stay = 12 + plan.length * 2.5;
-      tl.push({ t, kind: 'wave', form: 'ballet', type: types[0], types, n, plan, entry: ENTRIES[balletN % ENTRIES.length], attacks, danger, stay, stepDur: (stay - 1) / plan.length, leader,
-        shooter: danger && prog > 12 ? rng.pick(['canonnier', 'mortier']) : null, shooterN: danger ? rng.int(3, 6) : 0, seed: rng.int(1, 1e9), carrier: true, big: n >= 24 });
+      const ev = balletEv(def, rng, t, danger, pool, smalls, ENTRIES[balletN % ENTRIES.length]);
+      tl.push(ev);
       tl.push({ t: t + 0.3, kind: 'radio', key: danger ? 'balletD' : 'ballet' });
+      const stay = ev.stay;
       balletN++;
       t += stay * 0.75 + 5;
       continue;
@@ -359,7 +368,7 @@ function modeDef(L, mode, name, code) {
 // Survie infinie : vagues sans fin, de plus en plus coriaces (morceaux de 12 vagues ajoutés au fil du jeu)
 export function buildEndless(Lbase, seed = Date.now()) {
   const def = modeDef(Math.max(5, Lbase), 'endless', 'Survie infinie', 'V1');
-  def.endlessSeed = seed >>> 0; def.endlessK = 0;
+  def.endlessSeed = seed >>> 0; def.endlessK = 0; def.perks = true;
   def.timeline.push(...endlessChunk(def, 2.5, 0));
   def.duration = 9999;
   return def;
@@ -394,6 +403,56 @@ export function buildDuel(seed, mode = 'duel') {
   def.timeline.push({ t, kind: 'boss', arch, mini: false, tier: 1, name: ARCH_NAMES[arch] });
   def.bossMusic = 'boss';
   def.duration = 9999;
+  return def;
+}
+// Défi du jour : le même secteur pour TOUS les pilotes (graine = date), un modificateur du jour,
+// vaisseau et réglages identiques pour tous (score comparable), améliorations « 1 parmi 3 ».
+export const DAILY_MODS = [
+  { id: 'bal', name: 'Grand bal', desc: 'Des ballets géants de la Nuée à chaque vague.', icon: '💃' },
+  { id: 'vitesse', name: 'Hypervitesse', desc: 'Les tirs ennemis vont 25 % plus vite.', icon: '⚡' },
+  { id: 'elites', name: 'Nuit des élites', desc: 'Des élites dorées dans presque chaque vague.', icon: '👑' },
+  { id: 'verre', name: 'Coque de verre', desc: 'Un seul cœur… mais butin doublé.', icon: '💎' },
+  { id: 'armada', name: 'Armada', desc: 'Des vagues 50 % plus nombreuses.', icon: '🛸' },
+  { id: 'vent', name: 'Vent solaire', desc: 'Les tirs ennemis dérivent avec le vent.', icon: '🌬️' },
+  { id: 'nuit', name: 'Nuit noire', desc: 'Visibilité réduite, pièces +30 %.', icon: '🌑' },
+];
+export function dailyMod(day) { return DAILY_MODS[hash32(day, 99) % DAILY_MODS.length]; }
+export function buildDaily(day) {
+  const mod = dailyMod(day), rng = new RNG(hash32(day, 2024));
+  const L = 10 + (hash32(day, 7) % 50);
+  const def = modeDef(L, 'daily', 'Défi du jour · ' + mod.name, 'JOUR');
+  def.daily = day; def.dailyMod = mod.id; def.fair = true; def.perks = true; def.endlessSeed = hash32(day, 31);
+  if (mod.id === 'vent' || mod.id === 'nuit') def.trait = mod.id;
+  if (mod.id === 'vitesse') def.D.bspd *= 1.25;
+  if (mod.id === 'verre') { def.glass = true; def.D.loot *= 2; }
+  if (mod.id === 'armada') def.D.dens *= 1.5;
+  const waves = [...endlessChunk(def, 2.5, 0)];
+  const t1 = waves.reduce((m, e) => Math.max(m, e.t), 0) + 4;
+  waves.push(...endlessChunk(def, t1, 1));
+  const pool = def.world.enemies.slice(), smalls = pool.filter((x) => CLS[x] === 's' && x !== 'mimique');
+  waves.forEach((e, i) => {
+    if (e.kind !== 'wave') return;
+    if (mod.id === 'elites' && rng.chance(0.6)) e.elite = true;
+    if (mod.id === 'bal' && e.form !== 'ballet' && i % 3 === 0) Object.assign(e, balletEv(def, rng, e.t, rng.chance(0.6), pool, smalls, null), { t: e.t });
+  });
+  def.timeline.push(...waves);
+  const end = def.timeline.reduce((m, e) => Math.max(m, e.t), 0);
+  def.timeline.push({ t: 3, kind: 'perk', title: 'AMÉLIORATION DE DÉPART' }, { t: end * 0.36, kind: 'perk', title: 'AMÉLIORATION' }, { t: end * 0.7, kind: 'perk', title: 'AMÉLIORATION' });
+  const arch = rng.pick(BOSS_POOL.filter((a) => a !== 'heart'));
+  def.timeline.push({ t: end + 4, kind: 'radio', key: 'boss' }, { t: end + 5.5, kind: 'boss', arch, mini: false, tier: 2, name: ARCH_NAMES[arch] + ' du Jour' });
+  def.timeline.sort((a, b) => a.t - b.t);
+  def.bossMusic = 'boss'; def.duration = 9999;
+  return def;
+}
+// Boss de la semaine : un colosse surpuissant, le même pour tous, à abattre le plus vite possible
+export function weeklyBossOf(wk) { const arch = BOSS_POOL[hash32(wk, 555) % BOSS_POOL.length]; return { arch, name: `${ARCH_NAMES[arch]} ${EPITHETS[hash32(wk, 9) % EPITHETS.length]}` }; }
+export function buildWeeklyBoss(wk) {
+  const B = weeklyBossOf(wk);
+  const def = modeDef(40 + (wk % 40), 'wboss', 'Boss de la semaine', 'BOSS');
+  def.fair = true; def.perks = true; def.wk = wk;
+  def.timeline.push({ t: 1.2, kind: 'radio', key: 'boss' }, { t: 1.6, kind: 'perk', title: 'PRÉPARE-TOI' }, { t: 1.8, kind: 'perk', title: 'ENCORE UNE' });
+  def.timeline.push({ t: 3.5, kind: 'boss', arch: B.arch, mini: false, tier: 3, name: B.name });
+  def.bossMusic = 'boss2'; def.kind = 'boss'; def.duration = 9999;
   return def;
 }
 // Événement de la semaine : un secteur spécial qui change chaque semaine

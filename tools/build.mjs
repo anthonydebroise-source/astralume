@@ -35,7 +35,7 @@ if (!process.argv.includes('--no-icons')) {
 
 const files = ['./', ...walk(root)
   .map((p) => relative(root, p).split('\\').join('/'))
-  .filter((p) => /^(index\.html|manifest\.webmanifest|css\/|js\/|icons\/)/.test(p))
+  .filter((p) => /^(index\.html|manifest\.webmanifest|css\/|js\/|icons\/|decors\/)/.test(p))
   .sort()];
 const sw = readFileSync(join(root, 'sw.js'), 'utf8');
 const version = 'astralume-' + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');

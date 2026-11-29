@@ -1,5 +1,6 @@
 // Économie : monnaies, progression des vaisseaux/drones, améliorations, XP pilote, étoiles
 import { S, saveSoon } from './save.js';
+import { masteryDmg } from './mastery.js';
 import { SHIPS, SHIP_BY_ID, DRONES, DRONE_BY_ID, UPGRADES, CUR_KEYS } from './data.js';
 
 // ---------- Bus d'événements (UI, toasts, sons) ----------
@@ -107,10 +108,11 @@ export function buySkin(id, i) {
 }
 export function setSkin(id, i) { const s = S.ships[id]; if (s && skinOwned(id, i)) { s.skin = i; saveSoon(); emit('ship', id); } }
 
-export function shipStats(id) {
-  const s = S.ships[id] || { pw: 0, rt: 0, sp: 0, m: { dmg: 0, rate: 0, spec: 0 }, aw: 0 };
+const FAIR_SHIP = { pw: 6, rt: 4, sp: 4, m: { dmg: 0, rate: 0, spec: 0 }, aw: 0, ev: 0, skin: 0 };
+export function shipStats(id, fair = false) {
+  const s = fair ? FAIR_SHIP : S.ships[id] || { pw: 0, rt: 0, sp: 0, m: { dmg: 0, rate: 0, spec: 0 }, aw: 0 };
   return {
-    dmg: (1 + 0.12 * s.pw) * (1 + s.m.dmg) * evoDmg(s.ev) * (s.skin === 1 ? 1.15 : 1),
+    dmg: (1 + 0.12 * s.pw) * (1 + s.m.dmg) * evoDmg(s.ev) * (s.skin === 1 ? 1.15 : 1) * (fair ? 1 : masteryDmg(id)),
     rate: (1 + 0.045 * s.rt) * (1 + s.m.rate) * (s.skin === 2 ? 1.15 : 1),
     spec: (1 + 0.1 * s.sp) * (1 + s.m.spec) * (1 + 0.25 * s.aw) * ((s.ev || 0) >= 5 ? 1.3 : 1) * (s.skin === 2 ? 1.2 : 1),
     ev: s.ev || 0,

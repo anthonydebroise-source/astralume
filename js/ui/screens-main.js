@@ -12,7 +12,7 @@ import { achBadge } from '../economy/achievements.js';
 import { wheelCost } from '../economy/gacha.js';
 import { seasonInfo, seasonReward, claimSeason, RANKS } from '../economy/season.js';
 import { WORLDS } from '../levels/worlds.js';
-import { levelInfo, KIND_NAMES, TRAITS, CHALLENGES, WEEKLY, weekIndex } from '../levels/generator.js';
+import { levelInfo, KIND_NAMES, TRAITS, CHALLENGES, WEEKLY, weekIndex, dailyMod, weeklyBossOf } from '../levels/generator.js';
 import { dayNumber } from '../engine/math.js';
 import { TICKER } from '../game/radio.js';
 import { SHIP_FX } from '../game/ships.js';
@@ -21,6 +21,7 @@ import { glow } from '../engine/sprites.js';
 import { iconURL } from '../game/art.js';
 import { versusPanel } from './screens-versus.js';
 import { objective, claimableAll, currentCycle, CYCLES, litCount, nextBig, starExtra, STARS } from '../economy/quest.js';
+import { unlocked, unlockOf, nextUnlock, pendingUnlocks, markUnlocksSeen } from '../economy/unlocks.js';
 import { fmt, TAU } from '../engine/math.js';
 import { sfx } from '../audio/sfx.js';
 import { music } from '../audio/music.js';
@@ -72,7 +73,13 @@ register('hub', {
     const badge = (n) => (n > 0 ? h('div', { class: 'badge' }, n > 9 ? '9+' : n) : null);
     // --- barre de saison ---
     const se = seasonInfo();
-    const seasonBar = h('button', { class: 'seasonbar', onclick: () => { sfx.ui(); seasonPopup(); } },
+    const nu = nextUnlock();
+    const seasonBar = !unlocked('season') && nu ? h('button', { class: 'seasonbar unlockbar', style: `--c:${nu.col}`, onclick: () => { sfx.ui(); toast(nu.name, `Débloqué au niveau ${nu.L} : ${nu.desc}`, SVG[nu.icon] || SVG.lock, nu.col); } },
+      h('div', { class: 'se-rank', html: SVG.lock }),
+      h('div', { class: 'se-mid' }, h('div', { class: 'se-t' }, h('b', null, 'PROCHAIN DÉBLOCAGE'), ` · ${nu.name}`, h('span', null, `niv. ${nu.L}`)),
+        h('div', { class: 'se-bar' }, h('i', { style: `width:${Math.round(Math.min(1, (S.maxLevel - 1) / Math.max(1, nu.L - 1)) * 100)}%` }), h('em', null, `${Math.max(0, nu.L - S.maxLevel)} niveau${nu.L - S.maxLevel > 1 ? 'x' : ''} restant${nu.L - S.maxLevel > 1 ? 's' : ''}`))),
+      h('div', { class: 'se-gift', html: SVG[nu.icon] || SVG.gift }))
+    : h('button', { class: 'seasonbar', onclick: () => { sfx.ui(); seasonPopup(); } },
       h('div', { class: 'se-rank' }, h('small', null, 'RANG'), h('b', null, se.rank)),
       h('div', { class: 'se-mid' }, h('div', { class: 'se-t' }, h('b', null, `SAISON ${se.n}`), ` · ${se.name}`, h('span', null, `${se.daysLeft} j`)),
         h('div', { class: 'se-bar' }, h('i', { style: `width:${Math.round((se.inRank / se.need) * 100)}%` }), h('em', null, se.rank >= 30 ? 'MAX' : `${se.inRank} / ${se.need}`))),
@@ -88,16 +95,17 @@ register('hub', {
     const info = levelInfo(L);
     const wk = weekIndex(dayNumber()), ev = WEEKLY[wk % WEEKLY.length];
     const wc = wheelCost();
-    const side = (ic, label, col, fn, n, emoji) => h('button', { class: 'sidebtn', style: `--c:${col}`, onclick: () => { sfx.ui(); fn(); } },
-      h('span', { class: 'sb', html: emoji ? `<span class="emo">${emoji}</span>` : SVG[ic] }, badge(n)), h('small', null, label));
+    const lockTap = (fid) => { const u = unlockOf(fid); sfx.deny(); toast(u.name, `Débloqué au niveau ${u.L}. ${u.desc}`, SVG.lock, u.col); };
+    const side = (ic, label, col, fn, n, emoji, fid) => { const lk = fid && !unlocked(fid); return h('button', { class: 'sidebtn' + (lk ? ' locked' : ''), style: `--c:${col}`, onclick: () => { if (lk) return lockTap(fid); sfx.ui(); fn(); } },
+      h('span', { class: 'sb', html: lk ? SVG.lock : emoji ? `<span class="emo">${emoji}</span>` : SVG[ic] }, lk ? null : badge(n)), h('small', null, lk ? 'Niv. ' + unlockOf(fid).L : label)); };
     const left = h('div', { class: 'sidecol l' },
-      side('gift', 'Cadeau', '#ffd23f', () => (S.daily.pending ? dailyPopup() : go('missions')), S.daily.pending ? 1 : 0),
-      side('wheel', 'Roue', '#ff4fd8', () => go('wheel'), wc === null ? 1 : 0),
-      side('chest', 'Coffres', '#38f2ff', () => go('chests'), (S.freeChests || []).length));
+      side('gift', 'Cadeau', '#ffd23f', () => (S.daily.pending ? dailyPopup() : go('missions')), S.daily.pending ? 1 : 0, null, 'missions'),
+      side('wheel', 'Roue', '#ff4fd8', () => go('wheel'), wc === null ? 1 : 0, null, 'wheel'),
+      side('chest', 'Coffres', '#38f2ff', () => go('chests'), (S.freeChests || []).length, null, 'chests'));
     const right = h('div', { class: 'sidecol r' },
-      side('star', 'Événement', '#ffb43a', () => go('modes'), S.weekly && S.weekly.wk === wk ? 0 : 1, ev.icon),
-      side('map', 'Carte', '#7dff9a', () => go('map'), starRewardsAvailable()),
-      side('trophy', 'Trophées', '#c9a0ff', () => go('trophies'), 0));
+      side('star', 'Événement', '#ffb43a', () => go('modes'), S.weekly && S.weekly.wk === wk ? 0 : 1, ev.icon, 'modes'),
+      side('map', 'Carte', '#7dff9a', () => go('map'), starRewardsAvailable(), null, 'map'),
+      side('trophy', 'Trophées', '#c9a0ff', () => go('trophies'), 0, null, 'trophies'));
     // carte de quête : l'objectif principal, toujours sous les yeux
     const qc = currentCycle(), ob = objective(qc), qn = claimableAll(), nb = nextBig(qc);
     const qcard = h('button', { class: 'questcard', style: `--c:${ob.done ? '#ffd23f' : ob.act.color}`, onclick: () => { sfx.ui(); go('quest'); } },
@@ -111,22 +119,42 @@ register('hub', {
       h('div', { class: 'wname' }, `Monde ${W.w + 1} · ${W.name}`),
       btn(SVG.play.replace('<svg', '<svg style="width:22px;height:22px"') + ` JOUER ${info.code}`, 'primary big pulse', () => levelSheet(L)));
     // --- barre de navigation basse ---
-    const nav = (ic, label, col, fn, n, main) => h('button', { class: 'navb' + (main ? ' main' : ''), style: `--c:${col}`, onclick: () => { sfx.ui(); fn(); } },
-      h('span', { class: 'ni', html: SVG[ic] }), h('small', null, label), badge(n));
+    const nav = (ic, label, col, fn, n, main, fid) => { const lk = fid && !unlocked(fid); return h('button', { class: 'navb' + (main ? ' main' : '') + (lk ? ' locked' : ''), style: `--c:${col}`, onclick: () => { if (lk) return lockTap(fid); sfx.ui(); fn(); } },
+      h('span', { class: 'ni', html: lk ? SVG.lock : SVG[ic] }), h('small', null, lk ? 'Niv. ' + unlockOf(fid).L : label), lk ? null : badge(n)); };
     const navbar = h('div', { class: 'navbar' },
-      nav('chest', 'Trésors', '#ffd23f', () => go('chests'), (S.freeChests || []).length + (wc === null ? 1 : 0)),
-      nav('target', 'Missions', '#47ffa3', () => go('missions'), missionsBadge() + achBadge()),
+      nav('chest', 'Trésors', '#ffd23f', () => go('chests'), (S.freeChests || []).length + (unlocked('wheel') && wc === null ? 1 : 0), false, 'chests'),
+      nav('target', 'Missions', '#47ffa3', () => go('missions'), missionsBadge() + achBadge(), false, 'missions'),
       nav('ship', 'Hangar', '#ff4fd8', () => go('hangar'), 0, true),
-      nav('bolt', 'Duel', '#38f2ff', () => go('versus'), 0),
-      nav('play', 'Modes', '#ffb43a', () => go('modes'), 0));
+      nav('bolt', 'Duel', '#38f2ff', () => go('versus'), 0, false, 'duel'),
+      nav('play', 'Modes', '#ffb43a', () => go('modes'), 0, false, 'modes'));
     return h('div', { class: 'hubscr' }, top, seasonBar, hero, ticker(), navbar);
   },
   enter() {
     music.play('menu');
     // récit d'abord (prologue, étoiles rallumées), puis le cadeau du jour
-    setTimeout(() => { if (ui.current !== 'hub') return; import('./screens-quest.js').then((Q) => Q.runTales()).then(() => { if (ui.current === 'hub' && S.daily.pending && !document.querySelector('.modal-back')) dailyPopup(); }); }, 450);
+    setTimeout(() => {
+      if (ui.current !== 'hub') return;
+      import('./screens-quest.js').then((Q) => Q.runTales()).then(() => unlockPopup()).then(() => { if (ui.current === 'hub' && unlocked('missions') && S.daily.pending && !document.querySelector('.modal-back')) dailyPopup(); });
+    }, 450);
   },
 });
+
+// ================= DÉBLOCAGES =================
+// Fenêtre « Nouveau ! » quand un niveau terminé ouvre une fonction du jeu
+export function unlockPopup() {
+  const list = pendingUnlocks();
+  if (!list.length || ui.current !== 'hub' || document.querySelector('.modal-back')) return Promise.resolve();
+  markUnlocksSeen(list); saveSoon();
+  sfx.levelUp();
+  return new Promise((res) => {
+    const rows = list.map((u) => h('div', { class: 'unl-row', style: `--c:${u.col}` }, h('span', { class: 'unl-ic', html: SVG[u.icon] || SVG.star }), h('div', null, h('b', null, u.name), h('small', null, u.desc))));
+    const first = list.find((u) => u.to);
+    let m;
+    const ok = btn(first ? 'Découvrir' : 'Super !', 'gold big wide', () => { m.close(); if (first) go(first.to); });
+    m = modal([h('div', { class: 'unl-new' }, 'NOUVEAU !'), h('h2', { class: 'gold-t' }, list.length > 1 ? 'Nouvelles fonctions' : 'Nouvelle fonction'), ...rows, h('div', { style: 'height:10px' }), ok,
+      first ? btn('Plus tard', 'ghost small wide', () => m.close()) : null], { cls: 'unlock-modal', dismiss: false, onClose: () => { refresh(); res(); } });
+  });
+}
 
 // ================= SAISON =================
 export function seasonPopup() {
@@ -395,7 +423,33 @@ register('modes', {
       ctx.font = '900 italic 22px "Avenir Next Condensed",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 4; ctx.strokeStyle = '#1a0630'; ctx.strokeText('VS', cx, cy + 34); ctx.fillStyle = '#ffd23f'; ctx.fillText('VS', cx, cy + 34);
     };
     const weeklyDone = S.weekly && S.weekly.wk === wk;
+    // défi du jour et boss de la semaine : les mêmes pour tous les pilotes
+    const day = dayNumber(), dm = dailyMod(day), DC = S.dailyCh && S.dailyCh.day === day ? S.dailyCh : null, RV = S.dailyRival && S.dailyRival.day === day ? S.dailyRival : null;
+    const hoursLeft = 24 - new Date().getHours();
+    const medals = DC ? ['', '🥉', '🥈', '🥇'][DC.medals] || '' : '';
+    const dailyArt = (r, t) => {
+      const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 3; i++) { const g2 = glow(['#ffd23f', '#38f2ff', '#ff4fd8'][i], 30); ctx.globalAlpha = 0.35 + 0.15 * Math.sin(t * 2 + i * 2); ctx.drawImage(g2.c, cx - 40 + Math.cos(t + i * 2.1) * 10, cy - 40 + Math.sin(t + i * 2.1) * 8, 80, 80); }
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      ctx.font = '38px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(dm.icon, cx, cy + Math.sin(t * 2) * 3);
+    };
+    const WB = weeklyBossOf(wk), WBS = S.wboss && S.wboss.wk === wk ? S.wboss : null;
+    const wbossArt = (r, t) => {
+      const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+      ctx.globalCompositeOperation = 'lighter';
+      const g2 = glow('#ff3f6e', 40); ctx.globalAlpha = 0.55 + 0.2 * Math.sin(t * 3); ctx.drawImage(g2.c, cx - 60, cy - 55, 120, 110);
+      ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2; ctx.globalAlpha = 0.8;
+      for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(cx, cy, 22 + i * 9 + Math.sin(t * 2 + i) * 2, t * (1 + i * 0.4), t * (1 + i * 0.4) + 4.2); ctx.stroke(); }
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      ctx.font = '30px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('☠️', cx, cy);
+    };
     return h('div', null, topbar('Modes de jeu'), h('div', { class: 'scroll' },
+      card('daily', 'DÉFI DU JOUR · ' + dm.name.toUpperCase(), `Le même pour tous · encore ${hoursLeft} h`, dm.desc + ' Vaisseau et réglages identiques pour tous, améliorations au choix.',
+        DC ? `${medals} Meilleur score : ${String(DC.best).padStart(8, '0')} · ${DC.tries} essai${DC.tries > 1 ? 's' : ''}` : 'Médailles : 🥉 terminer · 🥈 85 % d’aliens · 🥇 sans dégât', 1, dailyArt, '#ffd23f',
+        RV ? h('div', { class: 'mode-rec', style: 'color:#ff8ae6' }, `À battre : ${RV.name} — ${String(RV.score).padStart(8, '0')}`) : null),
+      card('wboss', 'BOSS DE LA SEMAINE', `${WB.name} · ${daysLeft} j`, 'Un colosse surpuissant, le même pour tous. Abats-le le plus vite possible ! 1re victoire : insigne, coffre astral et 15 gemmes.',
+        WBS && WBS.best ? `Record : ${WBS.best} s · insignes : ${WBS.badges || 0}` : WBS && WBS.badges ? `Insignes : ${WBS.badges}` : 'Pas encore vaincu cette semaine', 1, wbossArt, '#ff3f6e'),
       card('weekly', 'ÉVÉNEMENT : ' + ev.name.toUpperCase(), `Se termine dans ${daysLeft} j`, ev.desc, weeklyDone ? '✓ Récompense de la semaine obtenue' : 'Récompense : Coffre Astral + 10 gemmes', 4, weekly, '#ffd23f'),
       card('endless', 'SURVIE INFINIE', 'Vagues sans fin', 'Les vagues ne s’arrêtent jamais et deviennent de plus en plus coriaces. Pas de seconde chance : tiens le plus longtemps possible !', B.endless ? `Record : vague ${B.endless.n} · ${String(B.endless.score).padStart(8, '0')}` : 'Aucun record', 6, warp, '#38f2ff'),
       card('versus', 'MULTIJOUEUR', 'Duel fantôme · Course en direct', 'Défie tes amis : envoie un duel par message, ou affrontez-vous en direct à 2, 3 ou 4 pilotes.', S.duel && (S.duel.w || S.duel.l) ? `Duels : ${S.duel.w} victoire(s) · ${S.duel.l} défaite(s)` : 'Nouveau !', 3, versusArt, '#ff4fd8'),
@@ -447,6 +501,19 @@ export function continueMenu(game) {
   m = modal(items, { dismiss: false, cls: 'cont-modal' });
 }
 
+// ================= AMÉLIORATION « 1 PARMI 3 » (modes de score) =================
+export function perkMenu(opts, title, done) {
+  sfx.levelUp();
+  let m, picked = false;
+  const pick = (id) => { if (picked) return; picked = true; sfx.buy(); m.close(); done(id); };
+  const cards = opts.map((o) => h('button', { class: 'perk-card', style: `--c:${o.col}`, onclick: () => pick(o.id) },
+    h('span', { class: 'pk-ic' }, o.icon),
+    h('div', { class: 'pk-mid' }, h('b', null, o.name, o.lvl > 1 ? h('em', null, ' ' + 'I'.repeat(o.lvl)) : null), h('small', null, o.desc(o.lvl))),
+    h('span', { class: 'pk-go' }, '›')));
+  m = modal([h('div', { class: 'perk-head' }, title), h('h2', { class: 'gold-t', style: 'margin:2px 0 10px' }, 'Choisis une amélioration'), ...cards,
+    h('p', { class: 'center muted small', style: 'margin:8px 0 0' }, 'Valable jusqu’à la fin de la partie')], { dismiss: false, cls: 'perk-modal' });
+}
+
 // ================= RÉSULTATS =================
 register('results', {
   build(R) {
@@ -486,14 +553,18 @@ register('results', {
       R.versus ? versusPanel(R) : null,
       win && !R.def.mode ? stars : null,
       R.first && win ? h('div', { class: 'newrec' }, 'Premier passage — récompenses doublées !') : null,
+      R.perfectNew ? h('div', { class: 'newrec perfect' }, '◆ SECTEUR PARFAIT — aucun dégât ! +2 gemmes') : null,
+      R.mastery ? h('div', { class: 'panel res-mx' + (R.mastery.up ? ' up' : ''), style: `--c:${R.mastery.col}` },
+        h('div', { class: 'row' }, h('b', null, (R.mastery.up ? 'NOUVEAU RANG : ' : 'Maîtrise ') + R.mastery.name.toUpperCase()), h('div', { class: 'spacer' }), h('span', { class: 'muted small' }, SHIP_BY_ID[R.mastery.ship].name + ' · +' + (2 * R.mastery.rank) + ' % dégâts')),
+        h('div', { class: 'bar' }, h('i', { style: `width:${Math.round(R.mastery.k * 100)}%;background:${R.mastery.col}` }))) : null,
       lines.children.length ? lines : null,
       h('div', { class: 'panel res-xp' }, h('div', { class: 'row' }, h('b', null, `Pilote niv. ${R.lvlFrom}`), h('div', { class: 'spacer' }), h('span', { class: 'muted small' }, `+${R.xp} XP`)), xpb),
       statsLine,
     ].filter(Boolean));
     // Boutons toujours visibles, collés en bas de l'écran (hors de la zone qui défile)
     const foot = h('div', { class: 'res-foot' },
-      R.versus ? btn('Multijoueur', 'ghost', () => go('versus', {}, false)) : R.def.mode ? btn('Modes', 'ghost', () => go('modes', {}, false)) : btn('Carte', 'ghost', () => go('world', { w: R.def.w }, false)),
-      R.versus ? (R.versus.kind === 'duel' ? btn(R.versus.rival ? 'Revanche' : 'Rejouer', '', () => app.restart()) : null) : btn('Rejouer', '', () => (R.def.mode ? app.startMode(R.def.mode) : app.startLevel(R.def.L, R.def.diff, {}))),
+      R.versus && R.versus.kind !== 'daily' ? btn('Multijoueur', 'ghost', () => go('versus', {}, false)) : R.def.mode ? btn('Modes', 'ghost', () => go('modes', {}, false)) : btn('Carte', 'ghost', () => go('world', { w: R.def.w }, false)),
+      R.versus ? (R.versus.kind === 'duel' ? btn(R.versus.rival ? 'Revanche' : 'Rejouer', '', () => app.restart()) : R.versus.kind === 'daily' ? btn('Rejouer', '', () => app.startMode('daily')) : null) : btn('Rejouer', '', () => (R.def.mode ? app.startMode(R.def.mode) : app.startLevel(R.def.L, R.def.diff, {}))),
       win && !R.def.mode && R.def.L < 320 ? btn('Suivant ▸', 'primary', () => { go('hub', {}, false); levelSheet(next); }) : btn('Accueil', 'primary', () => go('hub', {}, false)));
     el.append(body, foot);
     R.starsEl = stars; R.xpEl = xpb.querySelector('i');

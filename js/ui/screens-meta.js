@@ -13,6 +13,7 @@ import { SHIP_FX } from '../game/ships.js';
 import { drawDroneIcon } from '../game/drones.js';
 import { ctx, setT, baseT, view, setQuality, cam } from '../engine/renderer.js';
 import { haptic, setHaptics } from '../engine/haptics.js';
+import { masteryOf } from '../economy/mastery.js';
 import { glow } from '../engine/sprites.js';
 import { fx } from '../engine/particles.js';
 import { iconURL, ICONS, drawShard } from '../game/art.js';
@@ -122,7 +123,8 @@ function shipsTab() {
     h('button', { class: 'iconbtn arrow r', html: SVG.right, onclick: () => { sfx.ui(); hangarIdx = (hangarIdx + 1) % SHIPS.length; refresh(); } }),
     fav,
     h('div', { class: 'stage-id' }, h('div', { class: 'ship-name', style: `color:${sh.color}` }, sh.name),
-      h('div', { class: 'stage-sub' }, h('span', { class: 'tag', style: `color:${rar.color}` }, rar.name), stars, h('span', { class: 'muted small' }, own ? `⚡ ${fmt(E.powerRating(sh.id))}` : `${hangarIdx + 1}/${SHIPS.length}`))));
+      h('div', { class: 'stage-sub' }, h('span', { class: 'tag', style: `color:${rar.color}` }, rar.name), stars, h('span', { class: 'muted small' }, own ? `⚡ ${fmt(E.powerRating(sh.id))}` : `${hangarIdx + 1}/${SHIPS.length}`)),
+      own ? (() => { const M = masteryOf(sh.id); return h('div', { class: 'mx-tag', style: `--c:${M.col}` }, h('b', null, 'Maîtrise · ' + M.name), h('i', null, h('em', { style: `width:${Math.round(M.k * 100)}%` })), h('small', null, M.rank ? `+${2 * M.rank} % dégâts` : 'Joue avec pour monter en rang')); })() : null));
   widget(stage, (r, t) => {
     const cx = r.x + r.w / 2, cy = r.y + r.h * 0.4;
     ctx.globalCompositeOperation = 'lighter';
@@ -413,7 +415,8 @@ register('wheel', {
       st.done = () => { res.apply(); const jackpot = WHEEL[res.idx].label === 'JACKPOT'; if (jackpot) { flash('#ffffff', 0.7); sfx.chestOpen(3); } rewardPopup(jackpot ? 'JACKPOT !' : 'Gagné !', res.bundle, () => refresh()); };
     }, { onDeny: deny });
     return h('div', null, topbar('Trésors'), treasureTabs('wheel'), stage,
-      h('p', { class: 'muted center small' }, `Un tour gratuit par jour, puis jusqu’à 3 tours payés en pièces. Tours payés aujourd’hui : ${S.wheel.paid}/3`), b);
+      h('p', { class: 'muted center small' }, `Un tour gratuit par jour, puis jusqu’à 3 tours payés en pièces. Tours payés aujourd’hui : ${S.wheel.paid}/3`), b,
+      (() => { const tot = WHEEL.reduce((a, x) => a + x.w, 0); return h('details', { class: 'odds-d' }, h('summary', null, 'Probabilités de la roue'), h('div', { class: 'odds-w' }, ...WHEEL.map((x) => h('span', { style: `color:${x.color}` }, `${x.label} ${(x.w / tot * 100).toFixed(1)} %`)))); })());
   },
 });
 
