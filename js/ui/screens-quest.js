@@ -167,20 +167,47 @@ function miniReward(b) {
 export function starPopup(k, c) {
   return new Promise((resolve) => {
     const s = STARS[k - 1], A = actOf(k), cyc = CYCLES[c];
-    // dessin local (au-dessus du voile de la fenêtre)
-    const dpr = Math.min(3, window.devicePixelRatio || 1);
-    const art = h('canvas', { class: 'sp-art', width: Math.round(300 * dpr), height: Math.round(120 * dpr) });
+    // séquence d'allumage : la constellation de l'acte, un rayon d'énergie part de l'étoile précédente,
+    // l'étoile s'embrase (onde de choc, gerbe d'étincelles) puis rayonne
+    const dpr = Math.min(3, window.devicePixelRatio || 1), AW = 320, AH = 200;
+    const art = h('canvas', { class: 'sp-art', width: Math.round(AW * dpr), height: Math.round(AH * dpr), style: `width:${AW}px;height:${AH}px` });
     const g = art.getContext('2d'), t0 = performance.now();
+    const ks = []; for (let j = A.from; j <= A.to; j++) ks.push(j);
+    const xs = ks.map((j) => MAP_PTS[j - 1][0]), ys = ks.map((j) => MAP_PTS[j - 1][1]);
+    const mnx = Math.min(...xs), mxx = Math.max(...xs), mny = Math.min(...ys), mxy = Math.max(...ys);
+    const PT = (j) => { const [x, y] = MAP_PTS[j - 1]; return ks.length === 1 ? [AW / 2, AH / 2] : [24 + ((x - mnx) / Math.max(0.01, mxx - mnx)) * (AW - 48), 22 + ((y - mny) / Math.max(0.01, mxy - mny)) * (AH - 44)]; };
+    const sparks = Array.from({ length: 36 }, (_, i) => ({ a: (i / 36) * TAU + Math.random() * 0.2, v: 60 + Math.random() * 110 }));
+    let boomed = false;
     const loop = () => {
       if (!art.isConnected && performance.now() - t0 > 500) return;
-      const t = (performance.now() - t0) / 1000, cx = 150, cy = 60;
-      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, 300, 120);
+      const t = (performance.now() - t0) / 1000, T1 = 0.9;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, AW, AH);
+      const [cx, cy] = PT(k);
       g.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU + t * 0.3; g.fillStyle = rgba(cyc.color, 0.14); g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, 170, a - 0.07, a + 0.07); g.closePath(); g.fill(); }
-      const gl = glow(cyc.color, 32), R = 54 + Math.sin(t * 3) * 5; g.globalAlpha = 0.95; g.drawImage(gl.c, cx - R, cy - R, R * 2, R * 2); g.globalAlpha = 1;
-      for (let i = 0; i < 16; i++) { const a = i * 2.39 + t * 0.6, d = 26 + ((t * 30 + i * 13) % 50); g.fillStyle = rgba('#fff6d0', 0.8 * (1 - (d - 26) / 50)); g.beginPath(); g.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.8, 1.4, 0, TAU); g.fill(); }
+      // constellation de l'acte
+      for (let i = 0; i < ks.length - 1; i++) {
+        const j = ks[i], [ax, ay] = PT(j), [bx, by] = PT(j + 1), on = isLit(j, c) && (j + 1 !== k ? isLit(j + 1, c) : false);
+        g.strokeStyle = on ? rgba(A.color, 0.7) : 'rgba(150,150,200,0.18)'; g.lineWidth = on ? 1.6 : 1; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+      }
+      for (const j of ks) { if (j === k) continue; const [px, py] = PT(j), on = isLit(j, c); if (on) { const gl = glow(A.color, 16); g.drawImage(gl.c, px - 12, py - 12, 24, 24); } g.globalCompositeOperation = 'source-over'; starGlyph(g, px, py, on ? 4.5 : 3, on ? '#fff6d0' : 'rgba(140,135,190,0.6)', t, on, false); g.globalCompositeOperation = 'lighter'; }
+      // rayon d'énergie depuis l'étoile précédente
+      if (k > A.from) {
+        const [ax, ay] = PT(k - 1), u = Math.min(1, t / T1), ex = ax + (cx - ax) * u, ey = ay + (cy - ay) * u;
+        g.strokeStyle = rgba(A.color, 0.9); g.lineWidth = 2.2; g.beginPath(); g.moveTo(ax, ay); g.lineTo(ex, ey); g.stroke();
+        if (u < 1) { const gl = glow('#ffffff', 16); g.drawImage(gl.c, ex - 12, ey - 12, 24, 24); }
+      }
+      if (t >= T1) {
+        if (!boomed) { boomed = true; sfx.star && sfx.star(3); }
+        const s2 = t - T1;
+        for (let i = 0; i < 3; i++) { const rr = s2 * (120 + i * 60), al = Math.max(0, 1 - s2 * (1.2 + i * 0.3)); if (al > 0) { g.strokeStyle = rgba(i ? A.color : '#ffffff', al); g.lineWidth = 3 - i; g.beginPath(); g.arc(cx, cy, rr, 0, TAU); g.stroke(); } }
+        for (const p of sparks) { const d = p.v * Math.min(1.2, s2) , al = Math.max(0, 1 - s2 * 0.9); if (al <= 0) continue; g.fillStyle = rgba('#fff2c8', al); g.beginPath(); g.arc(cx + Math.cos(p.a) * d, cy + Math.sin(p.a) * d, 1.6, 0, TAU); g.fill(); }
+        for (let i = 0; i < 12; i++) { const a2 = (i / 12) * TAU + t * 0.35; g.fillStyle = rgba(A.color, 0.1); g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, 160, a2 - 0.06, a2 + 0.06); g.closePath(); g.fill(); }
+        const gl = glow(A.color === '#ffffff' ? '#ffffff' : A.color, 32), R = 46 + Math.sin(t * 3) * 4 + Math.max(0, 1 - s2 * 3) * 40; g.globalAlpha = 1; g.drawImage(gl.c, cx - R, cy - R, R * 2, R * 2);
+        const wg = glow('#ffffff', 16); g.drawImage(wg.c, cx - 16, cy - 16, 32, 32);
+        g.globalCompositeOperation = 'source-over';
+        starGlyph(g, cx, cy, 13 + Math.min(1, s2 * 4) * 5 + Math.sin(t * 4) * 1.2, '#fff6d0', t, true, true);
+      } else { g.globalCompositeOperation = 'source-over'; starGlyph(g, cx, cy, 5, 'rgba(160,150,210,0.7)', t, false, false); }
       g.globalCompositeOperation = 'source-over';
-      starGlyph(g, cx, cy, 22 + Math.min(1, t * 3) * 6 + Math.sin(t * 4) * 1.5, '#fff6d0', t, true, true);
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
@@ -288,40 +315,145 @@ export async function runTales() {
   } finally { running = false; }
 }
 
-// ---------- Écran « La Couronne » ----------
+// ---------- Écran « La Couronne » : carte des constellations ----------
+// Les 32 étoiles forment trois constellations (une par acte) qui montent vers la Couronne.
+// Rallumées : reliées par des liens d'énergie ; prochaine étoile : elle pulse ; récompense en attente : halo doré.
+const MAP_H = 1180;          // hauteur de la carte (px CSS)
+const BANDS = [[1, 0.975, 0.70], [2, 0.69, 0.42], [3, 0.41, 0.18]]; // acte, bas, haut (fraction de hauteur)
+const MAP_PTS = (() => {
+  const P = [];
+  for (const [n, yb, yt] of BANDS) {
+    const A = ACTS[n - 1], cnt = A.to - A.from + 1;
+    for (let j = 0; j < cnt; j++) {
+      const u = cnt > 1 ? j / (cnt - 1) : 0.5, y = yb - 0.03 - u * (yb - yt - 0.06);
+      let x;
+      if (n === 1) x = 0.5 + 0.33 * Math.sin(u * Math.PI * 2.1 + 0.5);
+      else if (n === 2) { const w = (u * 3.2) % 2; x = 0.16 + 0.68 * (w < 1 ? w : 2 - w); }
+      else x = 0.5 + 0.34 * Math.cos(u * Math.PI * 1.7) * (1 - u * 0.45);
+      P[A.from - 1 + j] = [x, y + 0.012 * Math.sin(j * 2.3)];
+    }
+  }
+  P[31] = [0.5, 0.085];
+  return P;
+})();
+const DUST = Array.from({ length: 140 }, (_, i) => [((i * 97.13) % 1000) / 1000, ((i * 61.7 + 13) % 1000) / 1000, 0.4 + ((i * 37) % 10) / 12, i]);
+const ROMAN = ['I', 'II', 'III', 'FINAL'];
+function drawStarMap(r, t, c) {
+  const g = ctx, W = r.w, H = r.h, x0 = r.x, y0 = r.y, cyc = CYCLES[c];
+  const P = (k) => [x0 + MAP_PTS[k - 1][0] * W, y0 + MAP_PTS[k - 1][1] * H];
+  const ob = objective(c), next = ob.star ? ob.star.k : 0, n = litCount(c);
+  baseT();
+  g.save(); g.beginPath(); g.rect(x0, y0, W, H); g.clip();
+  // fond : voile sombre + nébuleuses aux couleurs des actes
+  g.fillStyle = 'rgba(4,3,10,0.62)'; g.fillRect(x0, y0, W, H);
+  g.globalCompositeOperation = 'lighter';
+  for (const [nA, yb, yt] of BANDS) {
+    const A = ACTS[nA - 1], cy = y0 + ((yb + yt) / 2) * H, gl = glow(A.color, 32);
+    let got = 0; for (let k = A.from; k <= A.to; k++) if (isLit(k, c)) got++;
+    const k2 = 0.06 + 0.16 * (got / (A.to - A.from + 1));
+    g.globalAlpha = k2; g.drawImage(gl.c, x0 - W * 0.2, cy - H * 0.2, W * 1.4, H * 0.4);
+  }
+  { const gl = glow('#ffd88a', 32), k2 = 0.08 + 0.3 * (n / 32); g.globalAlpha = k2; g.drawImage(gl.c, x0 + W * 0.1, y0 - H * 0.04, W * 0.8, H * 0.26); }
+  // poussière d'étoiles
+  for (const [dx, dy, s2, i] of DUST) { g.globalAlpha = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(t * (0.8 + s2) + i)); g.fillStyle = '#dfe6ff'; g.fillRect(x0 + dx * W, y0 + dy * H, s2, s2); }
+  g.globalAlpha = 1;
+  // la Couronne au sommet : elle s'illumine avec la progression
+  const ck = n / 32, cw = W * 0.62, chh = H * 0.1, cx0 = x0 + (W - cw) / 2, cy0 = y0 + H * 0.025;
+  g.strokeStyle = rgba('#ffd88a', 0.25 + 0.65 * ck); g.lineWidth = 2.2;
+  g.beginPath(); CROWN.forEach(([a, b], i) => (i ? g.lineTo(cx0 + a * cw, cy0 + b * chh) : g.moveTo(cx0 + a * cw, cy0 + b * chh))); g.stroke();
+  g.beginPath(); g.moveTo(cx0 + 0.07 * cw, cy0 + 0.9 * chh); g.quadraticCurveTo(cx0 + 0.5 * cw, cy0 + 1.12 * chh, cx0 + 0.93 * cw, cy0 + 0.9 * chh); g.stroke();
+  for (const [a, b] of [CROWN[3], CROWN[5], CROWN[7]]) { const gl = glow('#ffd88a', 16), rr = 6 + ck * 8; g.globalAlpha = 0.3 + 0.7 * ck; g.drawImage(gl.c, cx0 + a * cw - rr, cy0 + b * chh - rr, rr * 2, rr * 2); }
+  g.globalAlpha = 1;
+  // liens entre étoiles (énergie qui circule)
+  for (let k = 1; k < 32; k++) {
+    const [ax, ay] = P(k), [bx, by] = P(k + 1), on1 = isLit(k, c), on2 = isLit(k + 1, c), col = actOf(k + 1).color;
+    if (on1 && on2) {
+      g.strokeStyle = rgba(col, 0.28); g.lineWidth = 6; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+      g.strokeStyle = rgba(col, 0.85); g.lineWidth = 1.6; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+      const u = (t * 0.6 + k * 0.37) % 1, gl = glow('#ffffff', 12); g.drawImage(gl.c, ax + (bx - ax) * u - 7, ay + (by - ay) * u - 7, 14, 14);
+    } else if (on1 && k + 1 === next) {
+      g.setLineDash([5, 6]); g.lineDashOffset = -t * 18; g.strokeStyle = rgba(col, 0.7); g.lineWidth = 2; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); g.setLineDash([]);
+    } else { g.globalCompositeOperation = 'source-over'; g.setLineDash([2, 7]); g.strokeStyle = 'rgba(150,150,200,0.22)'; g.lineWidth = 1; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); g.setLineDash([]); g.globalCompositeOperation = 'lighter'; }
+  }
+  // étoiles
+  for (let k = 1; k <= 32; k++) {
+    const [px, py] = P(k), on = isLit(k, c), A = actOf(k), big = starExtra(k, c).length > 0 || k === 32, claim = on && !isClaimed(k, c);
+    if (on) { // halo + rayons croisés (éclat d'étoile)
+      const col = k === 32 ? '#ffffff' : A.color, gl = glow(col, 32), rr = (big ? 44 : 34) + Math.sin(t * 2 + k) * 3;
+      g.globalAlpha = 1; g.drawImage(gl.c, px - rr, py - rr, rr * 2, rr * 2);
+      const wg = glow('#ffffff', 16), rw = (big ? 14 : 10); g.drawImage(wg.c, px - rw, py - rw, rw * 2, rw * 2);
+      const fl = (big ? 30 : 20) * (0.85 + 0.15 * Math.sin(t * 3 + k * 1.7));
+      g.strokeStyle = rgba('#ffffff', 0.55); g.lineWidth = 1.1; g.beginPath(); g.moveTo(px - fl, py); g.lineTo(px + fl, py); g.moveTo(px, py - fl * 0.8); g.lineTo(px, py + fl * 0.8); g.stroke();
+      g.strokeStyle = rgba(col, 0.35); g.lineWidth = 0.8; g.beginPath(); g.moveTo(px - fl * 0.5, py - fl * 0.5); g.lineTo(px + fl * 0.5, py + fl * 0.5); g.moveTo(px + fl * 0.5, py - fl * 0.5); g.lineTo(px - fl * 0.5, py + fl * 0.5); g.stroke();
+    }
+    if (claim) { const pr = 15 + (t * 16) % 12; g.strokeStyle = rgba('#ffd23f', 1 - (pr - 15) / 12); g.lineWidth = 2.5; g.beginPath(); g.arc(px, py, pr, 0, TAU); g.stroke(); }
+    if (k === next) { for (let i = 0; i < 2; i++) { const pr = 12 + ((t * 18 + i * 11) % 22); g.strokeStyle = rgba(A.color, 1 - (pr - 12) / 22); g.lineWidth = 2; g.beginPath(); g.arc(px, py, pr, 0, TAU); g.stroke(); } }
+    g.globalCompositeOperation = 'source-over';
+    if (big) { g.strokeStyle = on ? 'rgba(255,230,170,0.9)' : 'rgba(200,180,130,0.45)'; g.lineWidth = 1.5; g.beginPath(); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + Math.PI / 6; g.lineTo(px + Math.cos(a) * 13, py + Math.sin(a) * 13); } g.closePath(); g.stroke(); }
+    starGlyph(g, px, py, on ? (big ? 10 : 7.5) : (big ? 6 : 4.5), on ? '#fff6d0' : k === next ? rgba(A.color, 0.95) : 'rgba(140,135,190,0.6)', t + k, on, big && on);
+    g.globalCompositeOperation = 'lighter';
+  }
+  g.globalCompositeOperation = 'source-over';
+  // étiquettes des actes et de la prochaine étoile
+  g.textBaseline = 'middle';
+  for (const [nA, yb, yt] of BANDS) {
+    const A = ACTS[nA - 1]; let got = 0; for (let k = A.from; k <= A.to; k++) if (isLit(k, c)) got++;
+    g.textAlign = 'left'; g.font = '900 11px "Avenir Next Condensed",system-ui,sans-serif'; g.fillStyle = rgba(A.color, 0.95);
+    g.fillText(`ACTE ${ROMAN[nA - 1]} · ${A.name.toUpperCase()}`, x0 + 10, y0 + yt * H + 4);
+    g.textAlign = 'right'; g.fillStyle = 'rgba(230,220,200,0.8)'; g.fillText(`${got} / ${A.to - A.from + 1}`, x0 + W - 10, y0 + yt * H + 4);
+  }
+  if (next) {
+    const [px, py] = P(next), A = actOf(next), lab = 'PROCHAINE : ' + STARS[next - 1].name.toUpperCase(), right = px > x0 + W * 0.6;
+    g.font = '900 11px "Avenir Next Condensed",system-ui,sans-serif'; g.textAlign = right ? 'right' : 'left';
+    const tx = px + (right ? -20 : 20), tw = g.measureText(lab).width;
+    g.fillStyle = 'rgba(4,3,10,0.78)'; g.fillRect(right ? tx - tw - 6 : tx - 6, py - 9, tw + 12, 18);
+    g.fillStyle = A.color; g.fillText(lab, tx, py);
+  }
+  g.textAlign = 'center'; g.font = '900 15px "Avenir Next Condensed",system-ui,sans-serif'; g.fillStyle = '#fff3d6';
+  g.fillText(`${n} / 32`, x0 + W / 2, y0 + H * 0.135);
+  g.restore();
+}
+// fiche d'une étoile (toucher une étoile de la carte)
+function starSheet(k, c) {
+  const s = STARS[k - 1], A = actOf(k), on = isLit(k, c), cl = isClaimed(k, c), ob = objective(c), W = WORLDS[k - 1], cyc = CYCLES[c];
+  const status = on ? (cl ? h('span', { class: 'qs-st ok' }, '✓ Rallumée') : h('span', { class: 'qs-st gold' }, '✦ Récompense disponible')) : ob.star && ob.star.k === k ? h('span', { class: 'qs-st next' }, '◎ Prochaine étoile') : h('span', { class: 'qs-st lock' }, 'Éteinte');
+  let m;
+  const acts = [];
+  if (on && !cl) acts.push(btn('Récupérer', 'gold big wide', (e) => { const got = claimStar(k, c); markTold(k, c); if (got) { flyRewards(e.currentTarget || null, got); sfx.buy(); if (RELICS[k] && c === 0) toast('Relique obtenue', `${RELICS[k].name} : ${RELICS[k].desc}`, SVG.star, '#ffd23f'); } m.close(); refresh(); }));
+  if (!on && ob.star && ob.star.k === k) acts.push(btn(ob.atBoss ? 'Affronter le colosse' : 'Continuer la route', 'primary big wide', () => { m.close(); levelSheet(ob.atBoss ? ob.L : ob.reach); }));
+  acts.push(btn('Fermer', 'ghost wide', () => m.close()));
+  m = modal([
+    h('div', { class: 'sp-kicker', style: `color:${A.color}` }, c ? `${cyc.name.toUpperCase()} · ÉTOILE ${k}` : `ACTE ${ROMAN[A.n - 1]} · ${A.name.toUpperCase()}`),
+    h('h2', { class: 'qs-name' }, s.name), status,
+    h('div', { class: 'muted small center' }, `Étoile ${k} · gardée par le colosse du monde ${k} — ${W.name}`),
+    on ? h('p', { class: 'center sp-txt' }, '« ' + s.text + ' »') : null,
+    h('div', { class: 'qchips center' }, ...extraChips(k, c)),
+    h('div', { class: 'subtitle' }, cl ? 'Récompense obtenue' : 'Récompense'), rewardRow(starReward(k, c), true),
+    h('div', { style: 'height:10px' }), ...acts,
+  ], { bottom: true, cls: 'qsheet' });
+}
 register('quest', {
   build() {
     const c = currentCycle(), cyc = CYCLES[c];
     const tabs = cycleUnlocked(1) ? h('div', { class: 'tabs qtabs' }, ...CYCLES.map((C) => h('button', { class: 'tab' + (C.id === c ? ' on' : '') + (cycleUnlocked(C.id) ? '' : ' locked'), style: `--c:${C.color}`, onclick: () => { if (!cycleUnlocked(C.id)) { sfx.deny(); toast('Verrouillé', `Termine d’abord le ${CYCLES[C.id - 1].name}.`, SVG.lock, '#9aa0d8'); return; } sfx.ui(); setCycle(C.id); refresh(); } }, (cycleUnlocked(C.id) ? '' : '🔒 ') + C.name, h('div', { style: 'font-size:10px;opacity:.8' }, `${litCount(C.id)} / 32`)))) : null;
-    const crown = h('div', { class: 'qcrown' });
-    widget(crown, (r, t) => drawCrown({ x: r.x + 8, y: r.y + 10, w: r.w - 16, h: r.h - 24 }, t, c));
-    const ob = objective(c);
-    let objCard;
-    if (ob.done) objCard = h('div', { class: 'panel qobj done' }, h('b', null, `${cyc.name} accompli !`), h('p', { class: 'muted small' }, c < 2 ? 'Passe au cycle suivant de la Nouvelle Aube.' : 'Tu as tout rallumé. Légende vivante !'));
-    else {
-      const W = WORLDS[ob.world], nb = nextBig(c);
-      objCard = h('div', { class: 'panel qobj', style: `--c:${ob.act.color}` },
-        h('div', { class: 'qk' }, c ? `NOUVELLE AUBE · ${cyc.name.toUpperCase()}` : `ACTE ${['I', 'II', 'III', 'FINAL'][ob.act.n - 1]} · ${ob.act.name.toUpperCase()}`),
-        h('div', { class: 'qn' }, 'Rallume ', h('b', null, ob.star.name)),
-        h('div', { class: 'muted small' }, `Monde ${ob.world + 1} · ${W.name} — abats le colosse du secteur ${ob.world + 1}-10` + (c ? ` en ${['Normal', 'Difficile', 'Cauchemar'][cyc.diff]}` : '')),
-        nb ? h('div', { class: 'qchips' }, h('span', { class: 'muted small' }, `Étoile ${nb.k} : `), ...extraChips(nb.k, c)) : null,
-        h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'qprog' }, h('i', { style: `width:${Math.round((ob.lit / 32) * 100)}%;background:${cyc.color}` })), h('div', { class: 'spacer' }),
-          btn(ob.atBoss ? 'AFFRONTER' : 'CONTINUER', 'primary', () => levelSheet(ob.atBoss ? ob.L : ob.reach))));
-    }
-    // liste des 32 étoiles et de leurs récompenses
-    const list = h('div', { class: 'qlist' });
-    for (const A of ACTS) {
-      let got = 0; for (let k = A.from; k <= A.to; k++) if (isLit(k, c)) got++;
-      list.append(h('div', { class: 'qact', style: `--c:${A.color}` }, h('b', null, A.n === 4 ? 'Finale' : `Acte ${['I', 'II', 'III'][A.n - 1]}`), ' · ' + A.name, h('span', null, `${got} / ${A.to - A.from + 1}`)));
-      for (let k = A.from; k <= A.to; k++) {
-        const s = STARS[k - 1], on = isLit(k, c), cl = isClaimed(k, c);
-        const right = on && !cl ? btn('Récupérer', 'gold small', async (e) => { const got2 = claimStar(k, c); markTold(k, c); if (got2) { flyRewards(e.currentTarget || null, got2); sfx.buy(); if (RELICS[k] && c === 0) toast('Relique obtenue', `${RELICS[k].name} : ${RELICS[k].desc}`, SVG.star, '#ffd23f'); } refresh(); })
-          : cl ? h('span', { class: 'qok' }, '✓') : h('span', { class: 'qlock', html: SVG.lock });
-        list.append(h('div', { class: 'qrow' + (on ? ' on' : '') + (starExtra(k, c).length ? ' big' : '') },
-          h('div', { class: 'qst' }, h('b', null, k), h('small', null, on ? '✦' : '')),
-          h('div', { class: 'qmid' }, h('div', { class: 'qname' }, s.name, h('small', null, ` · Monde ${k} · ${WORLDS[k - 1].name}`)), miniReward(starReward(k, c)), h('div', { class: 'qchips' }, ...extraChips(k, c))),
-          right));
-      }
+    const ob = objective(c), nb = nextBig(c), nClaim = claimable(c);
+    // en-tête : objectif en cours
+    const head = h('div', { class: 'panel qhead', style: `--c:${ob.done ? '#ffd23f' : ob.act.color}` },
+      h('div', { class: 'qk' }, ob.done ? `${cyc.name.toUpperCase()} ACCOMPLI` : c ? `NOUVELLE AUBE · ${cyc.name.toUpperCase()}` : `ACTE ${ROMAN[ob.act.n - 1]} · ${ob.act.name.toUpperCase()}`),
+      ob.done ? h('div', { class: 'qn' }, c < 2 ? 'Passe au cycle suivant de la Nouvelle Aube' : 'Tu as tout rallumé. Légende vivante !')
+        : h('div', { class: 'qn' }, 'Rallume ', h('b', null, ob.star.name), h('small', null, ` · monde ${ob.world + 1}, ${WORLDS[ob.world].name}`)),
+      h('div', { class: 'qbar' }, h('i', { style: `width:${Math.round((litCount(c) / 32) * 100)}%` }), h('em', null, `${litCount(c)} / 32 étoiles`)),
+      nb && !ob.done ? h('div', { class: 'qchips' }, h('span', { class: 'muted small' }, `Grande récompense à l’étoile ${nb.k} : `), ...extraChips(nb.k, c)) : null,
+      h('div', { class: 'row', style: 'margin-top:8px;gap:8px' },
+        nClaim ? btn(`Récupérer tout (${nClaim})`, 'gold', (e) => { const tgt = e.currentTarget; let any = false; for (let k = 1; k <= 32; k++) { if (isLit(k, c) && !isClaimed(k, c)) { const got = claimStar(k, c); markTold(k, c); if (got) { any = true; flyRewards(tgt, got); } } } if (any) sfx.buy(); refresh(); }) : null,
+        h('div', { class: 'spacer' }),
+        ob.done ? null : btn(ob.atBoss ? 'AFFRONTER' : 'CONTINUER', 'primary', () => levelSheet(ob.atBoss ? ob.L : ob.reach))));
+    // la carte
+    const map = h('div', { class: 'qmap', style: `height:${MAP_H}px` });
+    widget(map, (r, t) => drawStarMap(r, t, c));
+    for (let k = 1; k <= 32; k++) {
+      const [x, y] = MAP_PTS[k - 1];
+      map.append(h('button', { class: 'qm-star', 'data-k': k, style: `left:${x * 100}%;top:${y * 100}%`, 'aria-label': 'Étoile ' + k + ' ' + STARS[k - 1].name, onclick: () => { sfx.ui(); starSheet(k, c); } }));
     }
     const qb = questBonus(), relicsN = Object.keys(RELICS).filter((k) => isClaimed(+k, 0)).length;
     const relicBox = h('div', { class: 'panel qrelics' }, h('div', { class: 'subtitle', style: 'margin-top:0' }, `Reliques · ${relicsN} / ${Object.keys(RELICS).length}`),
@@ -333,7 +465,15 @@ register('quest', {
       await storyCards(cards, { title: 'Journal de l’Allumeur', color: '#ffd23f', last: 'Fermer' });
     });
     return h('div', null, h('div', { class: 'topbar' }, h('button', { class: 'iconbtn', html: SVG.back, onclick: () => { sfx.back(); go('hub', {}, false); } }), h('div', { class: 'title' }, 'La Couronne'), h('div', { class: 'spacer' }), journal),
-      h('div', { class: 'scroll' }, tabs, crown, objCard, relicBox, list));
+      h('div', { class: 'scroll' }, tabs, head, map, relicBox));
   },
-  enter() { music.play('menu'); setTimeout(() => runTales(), 400); },
+  enter() {
+    music.play('menu');
+    // la carte s'ouvre sur la prochaine étoile à rallumer
+    setTimeout(() => {
+      const ob = objective(currentCycle()), k = ob.star ? ob.star.k : 32, el = document.querySelector(`.qm-star[data-k="${k}"]`), sc = document.querySelector('#ui .scroll');
+      if (el && sc && !sc.scrollTop) sc.scrollTop = Math.max(0, el.offsetTop + (el.offsetParent ? el.offsetParent.offsetTop : 0) - sc.clientHeight * 0.5);
+    }, 60);
+    setTimeout(() => runTales(), 400);
+  },
 });

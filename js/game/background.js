@@ -335,6 +335,8 @@ export class Background {
   }
 
   update(dt, speed = 1) {
+    // décor peint chargé après coup (démarrage) : on bascule dessus dès qu'il est prêt
+    if (!this.custom && performance.now() >= (this.decChk || 0)) { this.decChk = performance.now() + 700; const d = customDecor((this.def.world && this.def.world.w) + 1, this.th && this.th.id); if (d) { this.custom = d; this.customOff = d.layers.map(() => Math.random() * 2000); } }
     // une simple baisse de résolution (qualité auto) ne reconstruit pas le décor : pas de saccade
     if (this.vh !== view.h || view.rs > this.rs * 1.2 || view.rs < this.rs * 0.4) { this.chunks.clear(); this.build(); }
     this.t += dt;

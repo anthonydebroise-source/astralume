@@ -1,5 +1,6 @@
 // Écran titre façon borne d'arcade et vitrine du hangar (accueil)
 import { ctx, baseT, setT, view, addShake } from '../engine/renderer.js';
+import { customDecor } from '../game/customdecor.js';
 import { glow, makeCanvas } from '../engine/sprites.js';
 import { TAU, rgba, clamp, ease, RNG } from '../engine/math.js';
 import { Sculptor, drawSculpt, drawBloom } from '../engine/sculpt.js';
@@ -175,7 +176,7 @@ export function drawTitleScene(r, t, shipId) {
   // intro : hyperespace qui ralentit
   const sp = 3.2 - 2.4 * ease.outCubic(clamp(t / 2.2, 0, 1));
   const vy = r.y + H * 0.3;
-  rays(cx, vy, H * 0.9, t, '#a259ff', clamp(t - 0.4, 0, 1));
+  rays(cx, vy, H * 0.9, t, '#ffcf7a', clamp(t - 0.4, 0, 1) * 0.6);
   warp(cx, vy, Math.hypot(r.w, H) * 0.75, t, sp, 0.9);
   // boss qui surgit derrière le logo
   const bu = ease.outCubic(clamp((t - 1.2) / 1.6, 0, 1));
@@ -210,9 +211,11 @@ drawTitleScene.slammed = false; drawTitleScene.flash = 0;
 // ---------- Vitrine du hangar (accueil) ----------
 export function drawHangar(r, t, shipId, W) {
   const cx = r.x + r.w / 2, cy = r.y + r.h * 0.58;
-  // planète du monde en fond
-  const pc = planetCanvas(W, 160, false), ps = Math.min(r.w, r.h) * 1.25;
-  ctx.globalAlpha = 0.9; ctx.drawImage(pc, cx + r.w * 0.18 - ps / 2, r.y + r.h * 0.32 - ps / 2, ps, ps); ctx.globalAlpha = 1;
+  // planète du monde en fond (sauf si le monde a un décor peint : il suffit)
+  if (!customDecor(W.w + 1, W.theme && W.theme.id)) {
+    const pc = planetCanvas(W, 160, false), ps = Math.min(r.w, r.h) * 1.25;
+    ctx.globalAlpha = 0.9; ctx.drawImage(pc, cx + r.w * 0.18 - ps / 2, r.y + r.h * 0.32 - ps / 2, ps, ps); ctx.globalAlpha = 1;
+  }
   // plateforme holographique
   ctx.globalCompositeOperation = 'lighter';
   const D = SHIP_BY_ID[shipId], col = D ? D.color : '#38f2ff';

@@ -1,5 +1,5 @@
 // Service worker : met tout le jeu en cache pour jouer hors ligne
-const VERSION = 'astralume-202611291426';
+const VERSION = 'astralume-202611291439';
 const ASSETS = [
   "./",
   "assets/ships/etincelle-glow.png",

@@ -709,3 +709,85 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px;
 .odds-d { margin: 8px 14px 0; color: #c8cbe8; font-size: 12px; }
 .odds-d summary { cursor: pointer; text-align: center; color: #9aa0d8; }
 .odds-w { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; margin-top: 6px; font-weight: 700; }
+
+/* ==========================================================
+   THÈME « ASTRALUME SOMBRE » — accordé aux décors peints
+   verre fumé, cadres métal et or, néons sobres, typographie gravée
+   ========================================================== */
+:root {
+  --gold-1: #fff3d6; --gold-2: #e3c27e; --gold-3: #a8772c; --edge: rgba(222,196,140,.42); --edge-strong: rgba(236,210,150,.75);
+  --glass-1: rgba(16,16,26,.84); --glass-2: rgba(6,6,12,.9); --neon: #5ff4ff; --dim: #a9a6c4;
+}
+#boot { background: radial-gradient(circle at 50% 40%, #1a1626, #050409 70%); }
+.boot-logo { text-shadow: 0 0 12px rgba(255,214,140,.6), 0 0 30px rgba(95,244,255,.35); }
+/* titres gravés dorés */
+.title, .modal h2, .gold-t, .sp-title { background: linear-gradient(180deg, var(--gold-1), var(--gold-2) 55%, var(--gold-3)); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.85)); }
+.pink-t { color: #ff9ccc; text-shadow: 0 0 10px rgba(255,80,160,.4); }
+.subtitle { color: #d2bd8f; }
+.subtitle::after { background: linear-gradient(90deg, rgba(222,196,140,.5), transparent); }
+/* panneaux : verre fumé, liseré or, coins gravés */
+.panel { background: linear-gradient(180deg, var(--glass-1), var(--glass-2)); border: 1px solid var(--edge); border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(255,240,210,.08), inset 0 0 0 1px rgba(0,0,0,.55), 0 12px 28px rgba(0,0,0,.55);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.panel::after { content: ""; position: absolute; inset: 3px; border-radius: 8px; pointer-events: none;
+  background:
+    linear-gradient(var(--edge-strong), var(--edge-strong)) top left / 12px 1.5px no-repeat, linear-gradient(var(--edge-strong), var(--edge-strong)) top left / 1.5px 12px no-repeat,
+    linear-gradient(var(--edge-strong), var(--edge-strong)) top right / 12px 1.5px no-repeat, linear-gradient(var(--edge-strong), var(--edge-strong)) top right / 1.5px 12px no-repeat,
+    linear-gradient(var(--edge-strong), var(--edge-strong)) bottom left / 12px 1.5px no-repeat, linear-gradient(var(--edge-strong), var(--edge-strong)) bottom left / 1.5px 12px no-repeat,
+    linear-gradient(var(--edge-strong), var(--edge-strong)) bottom right / 12px 1.5px no-repeat, linear-gradient(var(--edge-strong), var(--edge-strong)) bottom right / 1.5px 12px no-repeat; }
+.panel.glow-cyan { border-color: rgba(95,244,255,.45); box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 0 20px rgba(95,244,255,.16), 0 12px 28px rgba(0,0,0,.5); }
+.panel.glow-pink { border-color: rgba(255,90,170,.45); box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 0 20px rgba(255,90,170,.16), 0 12px 28px rgba(0,0,0,.5); }
+.panel.glow-gold { border-color: rgba(236,200,120,.6); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 0 20px rgba(236,190,100,.2), 0 12px 28px rgba(0,0,0,.5); }
+/* boutons : métal sombre biseauté, liseré néon */
+.btn { border-radius: 9px; background: linear-gradient(180deg, #2c303e, #161822 60%, #10121a); color: #ecebf6;
+  box-shadow: inset 0 0 0 1px rgba(210,215,240,.24), inset 0 1px 0 rgba(255,255,255,.14), 0 3px 0 #05060a, 0 6px 14px rgba(0,0,0,.5); text-shadow: 0 1px 2px rgba(0,0,0,.7); }
+.btn:active { box-shadow: inset 0 0 0 1px rgba(210,215,240,.3), 0 1px 0 #05060a; }
+.btn.primary, .btn.cyan { background: linear-gradient(180deg, #1fb6d4 0%, #0d6c88 52%, #073f54 100%); color: #f2feff;
+  box-shadow: inset 0 0 0 1px rgba(140,250,255,.75), inset 0 1px 0 rgba(255,255,255,.4), 0 3px 0 #02222e, 0 0 18px rgba(60,230,255,.32); text-shadow: 0 0 8px rgba(140,250,255,.7), 0 1px 2px rgba(0,0,0,.6); }
+.btn.primary:active, .btn.cyan:active { box-shadow: inset 0 0 0 1px rgba(140,250,255,.8), 0 1px 0 #02222e, 0 0 12px rgba(60,230,255,.3); }
+.btn.gold { background: linear-gradient(180deg, #f6dc9a 0%, #c9973e 50%, #8a5e1c 100%); color: #1e1205; text-shadow: 0 1px 0 rgba(255,240,200,.5);
+  box-shadow: inset 0 0 0 1px rgba(255,238,190,.85), inset 0 1px 0 rgba(255,255,255,.6), 0 3px 0 #3a2508, 0 0 16px rgba(240,190,90,.3); }
+.btn.gold:active { box-shadow: inset 0 0 0 1px rgba(255,238,190,.85), 0 1px 0 #3a2508; }
+.btn.green { background: linear-gradient(180deg, #4fe0a6 0%, #138a5e 55%, #0a5a3c 100%); color: #f0fff8; text-shadow: 0 1px 2px rgba(0,0,0,.5);
+  box-shadow: inset 0 0 0 1px rgba(170,255,215,.75), inset 0 1px 0 rgba(255,255,255,.4), 0 3px 0 #04301f, 0 0 16px rgba(70,240,170,.3); }
+.btn.ghost { background: rgba(8,8,14,.6); color: #eadfc4; box-shadow: inset 0 0 0 1px var(--edge); }
+.btn.ghost:active { box-shadow: inset 0 0 0 1px var(--edge-strong); }
+.btn.big { border-radius: 11px; letter-spacing: .14em; }
+.iconbtn { border-radius: 10px; background: linear-gradient(180deg, #1e212d, #0c0d14); color: #f0e2c0; box-shadow: inset 0 0 0 1px var(--edge), 0 4px 10px rgba(0,0,0,.5); }
+.cur { background: rgba(6,6,12,.8); box-shadow: inset 0 0 0 1px rgba(222,196,140,.32); }
+.tabs { background: rgba(6,6,12,.72); border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(222,196,140,.25); }
+.tab { border-radius: 7px; color: #b4aecb; }
+.tab.on { color: #f2feff; background: linear-gradient(180deg, rgba(31,182,212,.55), rgba(8,70,92,.75)); box-shadow: inset 0 0 0 1px rgba(140,250,255,.6), 0 0 12px rgba(60,230,255,.25); }
+.modal-back { background: rgba(2,2,6,.8); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+/* accueil */
+.seasonbar { border-radius: 10px; background: linear-gradient(90deg, rgba(16,14,26,.9), rgba(30,24,44,.86) 55%, rgba(12,26,34,.86)); box-shadow: inset 0 0 0 1px var(--edge), 0 6px 18px rgba(0,0,0,.45); }
+.sidebtn .sb { border-radius: 12px; background: radial-gradient(circle at 50% 28%, color-mix(in srgb, var(--c) 30%, #14151f), #08080e 78%); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, rgba(222,196,140,.4)), 0 4px 12px rgba(0,0,0,.55); }
+.sidebtn small { color: #e9dcc0; text-shadow: 0 1px 2px #000; }
+.navbar { border-radius: 12px; background: linear-gradient(180deg, rgba(24,24,34,.94), rgba(6,6,12,.97)); box-shadow: inset 0 1px 0 var(--edge-strong), inset 0 0 0 1px rgba(222,196,140,.28), 0 -6px 20px rgba(0,0,0,.5); }
+.navb { color: #e2d6b8; }
+.navb .ni { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--c) 60%, transparent)); }
+.navb.main .ni { background: radial-gradient(circle at 50% 32%, #2fe4ff, #0b6680 62%, #06303e); box-shadow: 0 0 0 3px #0a0b12, 0 0 0 4.5px var(--edge-strong), 0 0 22px rgba(60,230,255,.45); }
+.navb.main small { color: #8ff4ff; }
+.questcard { border-radius: 10px; background: linear-gradient(90deg, rgba(14,12,22,.9), rgba(26,20,34,.86)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, rgba(222,196,140,.45)), 0 6px 18px rgba(0,0,0,.5); }
+.showcase .pw { border-radius: 8px; }
+.hero .wname { color: #d2bd8f; text-shadow: 0 1px 3px #000; }
+
+/* ---- Carte des constellations (La Couronne) ---- */
+.qmap { position: relative; margin: 10px 0; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--edge), 0 10px 30px rgba(0,0,0,.5); }
+.qm-star { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+.qm-star:active { background: rgba(255,240,200,.12); }
+.qhead { --c: #ffd23f; }
+.qhead .qk { font-family: var(--fc); font-weight: 900; font-size: 11px; letter-spacing: .16em; color: var(--c); }
+.qhead .qn { font-family: var(--fc); font-size: 20px; font-weight: 700; margin: 2px 0 6px; }
+.qhead .qn b { color: #fff3d6; }
+.qhead .qn small { display: block; font-size: 12px; color: var(--dim); font-weight: 600; }
+.qbar { position: relative; height: 14px; border-radius: 7px; background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 1px rgba(222,196,140,.25); overflow: hidden; }
+.qbar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #38f2ff, #ff4fd8 55%, #ffb43a); box-shadow: 0 0 12px rgba(255,200,120,.5); }
+.qbar em { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .08em; color: #fff; text-shadow: 0 1px 2px #000; }
+.qsheet { text-align: center; }
+.qs-name { font-size: 30px !important; margin: 0 !important; }
+.qs-st { display: inline-block; margin: 6px auto 4px; padding: 3px 12px; border-radius: 99px; font-family: var(--fc); font-weight: 800; font-size: 12px; letter-spacing: .08em; }
+.qs-st.ok { color: #9dffcf; box-shadow: inset 0 0 0 1px rgba(120,255,190,.5); }
+.qs-st.gold { color: #1e1205; background: linear-gradient(180deg, #f6dc9a, #c9973e); }
+.qs-st.next { color: #8ff4ff; box-shadow: inset 0 0 0 1px rgba(120,240,255,.6); animation: chestPulse 1.4s ease-in-out infinite; }
+.qs-st.lock { color: #9a97b4; box-shadow: inset 0 0 0 1px rgba(160,150,200,.3); }
