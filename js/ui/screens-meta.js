@@ -12,6 +12,7 @@ import { ACHIEVEMENTS, achValue, achClaimed, achReward, achClaimable, claimAch, 
 import { SHIP_FX } from '../game/ships.js';
 import { drawDroneIcon } from '../game/drones.js';
 import { ctx, setT, baseT, view, setQuality, cam } from '../engine/renderer.js';
+import { QUALITY_LEVELS, QUALITY_HELP, setFpsMeter } from '../engine/quality.js';
 import { haptic, setHaptics } from '../engine/haptics.js';
 import { masteryOf } from '../economy/mastery.js';
 import { adButton } from './screens-offers.js';
@@ -486,6 +487,7 @@ register('achievements', { build() { missionTab = 'ach'; setTimeout(() => go('mi
 register('settings', {
   build() {
     const s = S.settings;
+    const qHelp = h('small', null, QUALITY_HELP[s.quality || 'auto']);
     const sw = (on, fn) => { const b = h('button', { class: 'switch' + (on ? ' on' : ''), onclick: () => { sfx.ui(); fn(); b.classList.toggle('on'); } }); return b; };
     const audioRow = (k, label) => {
       const r = h('input', { type: 'range', min: 0, max: 100, value: Math.round(s[k].vol * 100) });
@@ -506,7 +508,8 @@ register('settings', {
         h('div', { class: 'setting' }, h('div', { class: 'lab' }, 'Attaque spéciale', h('small', null, 'Bouton en bas à droite ou toucher avec un 2e doigt')))),
       h('div', { class: 'subtitle' }, 'Affichage'),
       h('div', { class: 'panel' },
-        h('div', { class: 'setting' }, h('div', { class: 'lab' }, 'Qualité', h('small', null, 'Auto ajuste la résolution pour garder 60 i/s')), seg([['auto', 'Auto'], ['high', 'Haute'], ['med', 'Moy.'], ['low', 'Éco']], s.quality, (v) => { s.quality = v; setQuality(v); saveSoon(); })),
+        h('div', { class: 'setting stack' }, h('div', { class: 'lab' }, 'Qualité graphique', qHelp), seg(QUALITY_LEVELS, s.quality || 'auto', (v) => { s.quality = v; setQuality(v); qHelp.textContent = QUALITY_HELP[v]; saveSoon(); })),
+        h('div', { class: 'setting' }, h('div', { class: 'lab' }, 'Compteur d’images/s', h('small', null, 'Affiché en bas de l’écran : vert = fluide (60), jaune = correct, rouge = trop lent → essayez Éco')), sw(!!s.fps, () => { s.fps = !s.fps; setFpsMeter(s.fps); saveSoon(); })),
         h('div', { class: 'setting' }, h('div', { class: 'lab' }, 'Tremblements d’écran'), sw(s.shake, () => { s.shake = !s.shake; cam.shakeOn = s.shake; saveSoon(); })),
         h('div', { class: 'setting' }, h('div', { class: 'lab' }, 'Vibrations', h('small', null, 'Impacts, explosions, colosse vaincu')), sw(s.haptics !== false, () => { s.haptics = s.haptics === false; setHaptics(s.haptics); if (s.haptics) haptic('break'); saveSoon(); }))),
       h('div', { class: 'subtitle' }, 'Achats'),
@@ -515,6 +518,6 @@ register('settings', {
       h('div', { class: 'subtitle' }, 'Progression'),
       h('div', { class: 'panel' }, h('p', { class: 'small' }, 'Votre progression est sauvegardée automatiquement sur cet appareil.'),
         btn('Réinitialiser la partie', 'ghost small', () => confirmBox('Tout effacer ?', 'Toute votre progression sera définitivement perdue.', 'Effacer', () => confirmBox('Vraiment ?', 'Dernière confirmation.', 'Oui, effacer', () => resetSave())))),
-      h('p', { class: 'muted small center', style: 'margin-top:16px' }, 'Astralume — jeu original, graphismes et sons générés par le code. Aucune publicité, aucun achat.')));
+      h('p', { class: 'muted small center', style: 'margin-top:16px' }, 'Astralume — jeu original. Aucune pub imposée : les pubs et les achats sont facultatifs.')));
   },
 });

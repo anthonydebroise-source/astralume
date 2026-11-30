@@ -1,6 +1,7 @@
 // Point d'entrée : démarrage, boucle principale, enchaînement menus ⇄ niveaux, récompenses
 import { surPause, surLienEntrant, serviceWorkerActif } from './platform.js';
 import { setHaptics } from './engine/haptics.js';
+import { refreshFx, setFpsMeter, fpsTick } from './engine/quality.js';
 import { initRenderer, ctx, view, cam, updateCam, trackFrame, setQuality, drawFlash, applyResize } from './engine/renderer.js';
 import { initInput, endFrameInput, resetInput } from './engine/input.js';
 import { clearParticles, setParticleCap } from './engine/particles.js';
@@ -40,6 +41,7 @@ load();
 logFirstOpen();
 initRenderer();
 view.quality = S.settings.quality || 'auto';
+refreshFx(); setFpsMeter(S.settings.fps);
 cam.shakeOn = S.settings.shake !== false;
 setHaptics(S.settings.haptics);
 initInput();
@@ -311,6 +313,7 @@ function frame(now) {
     }
   } catch (e) { console.error(e); }
   trackFrame(dt);
+  fpsTick(now);
   endFrameInput();
   requestAnimationFrame(frame);
 }

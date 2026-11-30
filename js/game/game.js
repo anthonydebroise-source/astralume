@@ -1,6 +1,7 @@
 // Partie en cours : orchestre vagues, collisions, butin, boss, événements, fin de niveau
 import { TAU, rand, dist2, angTo, angDiff, rgba, lighten, mixHex, clamp, chance } from '../engine/math.js';
 import { view, ctx, cam, baseT, setT, setRT, setRTS, addShake, flash, hitstop, drawFlash } from '../engine/renderer.js';
+import { FX } from '../engine/quality.js';
 import { input } from '../engine/input.js';
 import { fx, updateParticles, drawParticles, clearParticles } from '../engine/particles.js';
 import { sprite, glow, orb, makeCanvas } from '../engine/sprites.js';
@@ -1256,7 +1257,7 @@ export class Game {
   drawBalletFx() {
     baseT();
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    for (const e of this.enemies) {
+    for (const e of FX.trails ? this.enemies : []) { // traînées (coupées en Éco)
       const T = e.trl;
       if (e.dead || !T || T.length < 6 || e.alpha < 0.3) continue;
       ctx.strokeStyle = rgba(e.cg, 0.28); ctx.lineWidth = e.r * 0.9;
@@ -1273,7 +1274,7 @@ export class Game {
         for (let j = 0; j < 3; j++) { ctx.beginPath(); ctx.arc(P.x, P.y, r * (0.5 + j * 0.25), this.t * (3 + j) + j, this.t * (3 + j) + j + 3.6); ctx.stroke(); }
         ctx.globalAlpha = 1;
       }
-      if (F.state !== 'show' || !F.links) continue;
+      if (F.state !== 'show' || !F.links || !FX.trails) continue;
       const M = F.mem, n = F.n, a = Math.min(1, F.st * 1.5) * (0.22 + 0.5 * (F.lock || 0));
       ctx.strokeStyle = rgba(F.col, a); ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -1322,7 +1323,7 @@ export class Game {
     }
     ctx.globalCompositeOperation = 'lighter';
     if (!ground) this.drawBalletFx();
-    this.drawGlows(ground);
+    if (FX.glows) this.drawGlows(ground);
     ctx.globalCompositeOperation = 'source-over';
     {
       const dk = sprite('edark', 64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(4,2,14,0.85)'); gr.addColorStop(0.7, 'rgba(4,2,14,0.5)'); gr.addColorStop(1, 'rgba(4,2,14,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }, 0.4);
@@ -1334,9 +1335,9 @@ export class Game {
       }
       ctx.globalAlpha = 1;
     }
-    const pro = view.adapt >= 0.7 && view.quality !== 'low';
+    const pro = view.adapt >= 0.7 && FX.shade;
     OUT = this.enemies.length > 16 ? OUT4 : OUT8;
-    SHADE_ON = this.enemies.length <= 18 && view.adapt > 0.7;
+    SHADE_ON = FX.shade && this.enemies.length <= 18 && view.adapt > 0.7;
     for (const e of this.enemies) {
       if (e.dead || e.ground !== ground) continue;
       if (e.y < -80 || e.y > view.h + 80) continue;

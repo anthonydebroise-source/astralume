@@ -4,6 +4,7 @@ import { ctx, view } from '../engine/renderer.js';
 import { glow } from '../engine/sprites.js';
 import { TAU, rgba } from '../engine/math.js';
 import { bg3dShow } from '../engine/bg3d.js';
+import { FX } from '../engine/quality.js';
 
 const B = {
   accueil: { src: 'assets/menus/accueil.jpg', core: [0.491, 0.503], col: '#5ff4ff', ring: '#ffc45a' },
@@ -43,7 +44,7 @@ export function drawBackdrop(screen, t) {
   paint(cur, t, prev ? fade : 1);
   // poussière d'étoiles qui dérive vers le haut
   ctx.globalCompositeOperation = 'lighter';
-  for (const d of DUST) {
+  for (const d of FX.menuFx ? DUST : []) {
     const y = ((d.y * view.h - t * d.v) % view.h + view.h) % view.h, a = 0.25 + 0.3 * (0.5 + 0.5 * Math.sin(t * 1.3 + d.p));
     ctx.globalAlpha = a; ctx.fillStyle = '#e8f6ff'; ctx.fillRect(d.x * view.w, y, d.s, d.s);
   }
@@ -75,7 +76,7 @@ function paint(k, t, alpha) {
   ctx.globalAlpha = alpha * (0.12 + 0.1 * p); ctx.drawImage(gr.c, cx - R2, cy - R2, R2 * 2, R2 * 2);
   ctx.globalAlpha = alpha * 0.06;
   ctx.fillStyle = D.ring;
-  for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU + t * 0.07; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, view.h * 0.75, a - 0.025, a + 0.025); ctx.closePath(); ctx.fill(); }
+  if (FX.menuFx) for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU + t * 0.07; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, view.h * 0.75, a - 0.025, a + 0.025); ctx.closePath(); ctx.fill(); }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   void rgba;
 }
