@@ -11,6 +11,7 @@ import { glow } from '../engine/sprites.js';
 import { TAU } from '../engine/math.js';
 import { drawHypercar } from '../game/hypercar.js';
 import { decodeDuel, duelLink } from '../net/ghost.js';
+import { partager, copier, lienPartage } from '../platform.js';
 import { LiveLink, relayURL } from '../net/live.js';
 
 const topbar = (title) => h('div', { class: 'topbar' }, iconBtn(SVG.back, back, 'Retour'), h('div', { class: 'title' }, title), curBar());
@@ -20,10 +21,11 @@ const pad = (n) => String(Math.max(0, Math.round(n))).padStart(8, '0');
 // Défi du jour : on partage son score ; l'ami qui ouvre le lien joue le MÊME défi et voit le score à battre
 export async function shareDaily(d) {
   const name = (S.pseudo || 'Pilote').replace(/[.#]/g, '');
-  const url = location.origin + location.pathname + '#daily=' + d.day + '.' + d.score + '.' + encodeURIComponent(name);
+  const url = lienPartage('daily=' + d.day + '.' + d.score + '.' + encodeURIComponent(name));
   const text = `Défi du jour Astralume : ${pad(d.score)} points ! Même secteur pour tout le monde… bats-moi !`;
-  if (navigator.share) { try { await navigator.share({ title: 'Astralume — Défi du jour', text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
-  try { await navigator.clipboard.writeText(text + ' ' + url); toast('Lien copié !', 'Colle-le dans un message à tes amis.'); return; } catch (e) { /* affichage du lien */ }
+  const r = await partager({ title: 'Astralume — Défi du jour', text, url });
+  if (r !== 'indisponible') return;
+  if (await copier(text + ' ' + url)) { toast('Lien copié !', 'Colle-le dans un message à tes amis.'); return; }
   const ta = h('textarea', { class: 'code-box', readonly: true, rows: 4 }); ta.value = url;
   modal([h('h2', { class: 'pink-t' }, 'Ton score du jour'), h('p', { class: 'center muted' }, 'Copie ce lien et envoie-le :'), ta]);
 }
@@ -33,10 +35,9 @@ export async function shareDuel(codeP, score) {
   const url = duelLink(code);
   const text = `J’ai fait ${pad(score)} points sur Astralume. Bats mon fantôme !`;
   S.duel.sent = (S.duel.sent || 0) + 1; saveSoon();
-  if (navigator.share) {
-    try { await navigator.share({ title: 'Astralume — Duel fantôme', text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
-  }
-  try { await navigator.clipboard.writeText(url); toast('Lien copié !', 'Colle-le dans un message à ton ami.'); return; } catch (e) { /* on affiche le code */ }
+  const r = await partager({ title: 'Astralume — Duel fantôme', text, url });
+  if (r !== 'indisponible') return;
+  if (await copier(url)) { toast('Lien copié !', 'Colle-le dans un message à ton ami.'); return; }
   const ta = h('textarea', { class: 'code-box', readonly: true, rows: 4 }); ta.value = url;
   modal([h('h2', { class: 'pink-t' }, 'Ton défi'), h('p', { class: 'center muted' }, 'Copie ce lien et envoie-le à ton ami :'), ta]);
   setTimeout(() => { ta.focus(); ta.select(); }, 50);

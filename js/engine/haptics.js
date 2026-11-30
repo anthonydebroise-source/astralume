@@ -1,5 +1,6 @@
 // Vibrations : API standard (Android, iOS récents) ; sinon astuce iOS 18+ :
 // basculer un interrupteur natif (<input switch>) produit un « tic » du moteur haptique.
+import { vibrationNative } from '../platform.js';
 let on = true, lbl = null, lastT = 0, lastBig = 0;
 export function setHaptics(v) { on = v !== false; }
 function iosTick() {
@@ -24,6 +25,7 @@ export function haptic(kind = 'tap') {
   if (kind === 'tap' && now - lastBig < 400) return; // ne pas couper une grosse vibration
   lastT = now; if (kind !== 'tap') lastBig = now;
   const p = PAT[kind] || PAT.tap;
+  if (vibrationNative(kind, p)) return; // app iPhone : vrai moteur haptique
   if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
     try { if (navigator.vibrate(p.length === 1 ? p[0] : p)) return; } catch (e) { /* refusé */ }
   }

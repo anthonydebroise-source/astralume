@@ -1,4 +1,5 @@
 // Point d'entrée : démarrage, boucle principale, enchaînement menus ⇄ niveaux, récompenses
+import { surPause, surLienEntrant, serviceWorkerActif } from './platform.js';
 import { setHaptics } from './engine/haptics.js';
 import { initRenderer, ctx, view, cam, updateCam, trackFrame, setQuality, drawFlash, applyResize } from './engine/renderer.js';
 import { initInput, endFrameInput, resetInput } from './engine/input.js';
@@ -315,13 +316,14 @@ function frame(now) {
 }
 
 // Pause automatique quand l'app passe en arrière-plan
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden && app.game && !app.game.paused && app.game.state === 'play') app.game.pause();
-  if (document.hidden) save();
+surPause(() => {
+  if (app.game && !app.game.paused && app.game.state === 'play') app.game.pause();
+  save();
 });
 
 // Service worker (hors ligne)
-if ('serviceWorker' in navigator && !location.search.includes('nosw')) {
+// Service worker (hors ligne) : seulement sur le web, inutile dans l'app
+if (serviceWorkerActif()) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
 
@@ -329,16 +331,17 @@ if ('serviceWorker' in navigator && !location.search.includes('nosw')) {
 const boot = document.getElementById('boot');
 // Lien de défi reçu (…#duel=CODE) : on propose directement le duel
 // Score du jour partagé par un ami (…#daily=JOUR.SCORE.NOM) : il devient le score à battre
-if (location.hash.startsWith('#daily=')) {
-  const [d0, sc, nm] = location.hash.slice(7).split('.');
-  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignoré */ }
-  if (+d0 === dayNumber() && +sc > 0) { S.dailyRival = { day: +d0, score: Math.min(99999999, +sc), name: decodeURIComponent(nm || 'Un ami').slice(0, 16) }; saveSoon(); setTimeout(() => go('modes'), 600); }
+// (au lancement, puis à chaque lien ouvert pendant que le jeu tourne — dans l'app : liens universels)
+function lienRecu(adresse) {
+  const i = adresse.indexOf('#'), frag = i >= 0 ? adresse.slice(i) : '';
+  if (!frag.startsWith('#daily=') && !frag.startsWith('#duel=')) return;
+  if (location.hash) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignoré */ } }
+  if (frag.startsWith('#daily=')) {
+    const [d0, sc, nm] = frag.slice(7).split('.');
+    if (+d0 === dayNumber() && +sc > 0) { S.dailyRival = { day: +d0, score: Math.min(99999999, +sc), name: decodeURIComponent(nm || 'Un ami').slice(0, 16) }; saveSoon(); setTimeout(() => go('modes'), 600); }
+  } else decodeDuel(frag.slice(6)).then((d) => { if (d) go('duelInvite', { duel: d }, false); });
 }
-if (location.hash.startsWith('#duel=')) {
-  const code = location.hash.slice(6);
-  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignoré */ }
-  decodeDuel(code).then((d) => { if (d) go('duelInvite', { duel: d }, false); });
-}
+surLienEntrant(lienRecu);
 show('title');
 // sauvegarde abîmée : on prévient le joueur que la copie de secours a pris le relais
 if (saveInfo.source === 'secours') setTimeout(() => toast('Sauvegarde restaurée', 'Un problème a été détecté : ta progression a été reprise depuis la copie de secours.', undefined, '#ffd23f'), 1800);

@@ -1,4 +1,5 @@
 // Cœur audio Web Audio : contexte, bus (général / musique / bruitages), déverrouillage iOS
+import { surPause, surReprise } from '../platform.js';
 export const A = {
   ctx: null, master: null, music: null, sfx: null, comp: null, delayIn: null, noise: null,
   settings: null,
@@ -85,9 +86,7 @@ export function initAudioUnlock() {
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) { /* */ }
   const h = () => { unlockMediaSession(); ensureAudio(); };
   ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'click', 'keydown'].forEach((ev) => window.addEventListener(ev, h, { passive: true, capture: true }));
-  document.addEventListener('visibilitychange', () => {
-    if (!A.ctx) return;
-    if (document.hidden) { A.ctx.suspend().catch(() => {}); if (htmlAudio) htmlAudio.pause(); }
-    else { A.ctx.resume().catch(() => {}); if (htmlAudio) htmlAudio.play().catch(() => {}); }
-  });
+  // arrière-plan : on coupe le son ; retour : on le relance (web et app)
+  surPause(() => { if (!A.ctx) return; A.ctx.suspend().catch(() => {}); if (htmlAudio) htmlAudio.pause(); });
+  surReprise(() => { if (!A.ctx) return; A.ctx.resume().catch(() => {}); if (htmlAudio) htmlAudio.play().catch(() => {}); });
 }

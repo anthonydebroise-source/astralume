@@ -4,6 +4,7 @@
 //  • copie de secours + vérification : une sauvegarde abîmée est remplacée par la dernière bonne ;
 //  • couche de stockage interchangeable : navigateur aujourd'hui, Capacitor Preferences demain.
 // =====================================================================
+import { surPause } from '../platform.js';
 
 // ---------- Clés de stockage ----------
 const KEY = 'astralume.save.v1';          // sauvegarde principale (nom historique conservé)
@@ -198,5 +199,4 @@ export function importSave(code) {
 }
 
 // sauvegarde immédiate (et copie de secours) quand on quitte ou met le jeu en arrière-plan
-window.addEventListener('pagehide', () => { save(); writeBackup(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); writeBackup(); } });
+surPause(() => { save(); writeBackup(); }); // arrière-plan (web ou app) : sauvegarde + copie de secours

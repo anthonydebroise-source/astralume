@@ -1,5 +1,6 @@
 // Multijoueur, partie 1 : rivaux affichés en jeu (fantôme d'un duel ou pilotes en direct)
 // + enregistrement de la trajectoire et codage compact d'un défi à partager par lien.
+import { lienPartage } from '../platform.js';
 import { ctx, view, baseT, setT } from '../engine/renderer.js';
 import { TAU } from '../engine/math.js';
 import { drawHypercar } from '../game/hypercar.js';
@@ -61,7 +62,7 @@ export async function decodeDuel(code) {
     return { seed: head.s >>> 0, name: head.n, ship: head.sh, score: head.sc, win: !!head.w, xy, sc };
   } catch (e) { return null; }
 }
-export function duelLink(code) { return location.origin + location.pathname + '#duel=' + code; }
+export function duelLink(code) { return lienPartage('duel=' + code); }
 
 // ---------- Rivaux en jeu ----------
 // Un rival = { name, ship, color, x, y, score, alive, done, src: 'ghost' | 'live', bank }
