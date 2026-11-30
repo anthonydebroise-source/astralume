@@ -6,7 +6,7 @@ import { clearParticles, setParticleCap } from './engine/particles.js';
 import { initAudioUnlock, setAudioSettings, ensureAudio } from './audio/audio.js';
 import { sfx } from './audio/sfx.js';
 import { music } from './audio/music.js';
-import { load, S, save, saveSoon } from './economy/save.js';
+import { load, S, save, saveSoon, initStorage, saveInfo } from './economy/save.js';
 import { give, grant, addXP, recordLevel, xpNeeded } from './economy/economy.js';
 import { checkDaily, track } from './economy/daily.js';
 import { checkAchievements } from './economy/achievements.js';
@@ -19,7 +19,7 @@ import { Versus, encodeDuel, decodeDuel } from './net/ghost.js';
 import { dayNumber } from './engine/math.js';
 import { Game } from './game/game.js';
 import { app } from './app.js';
-import { ui, go, show, clearScreens, menuUpdate, menuDraw, initUINotifications } from './ui/ui.js';
+import { ui, go, show, clearScreens, menuUpdate, menuDraw, initUINotifications, toast } from './ui/ui.js';
 import { pauseMenu, continueMenu, briefingMenu, perkMenu } from './ui/screens-main.js';
 import './ui/screens-meta.js';
 import './ui/screens-versus.js';
@@ -32,6 +32,7 @@ loadCustomDecor(); preloadShipImages(); preloadBackdrops();
 import { addMastery, markPerfect, masteryOf } from './economy/mastery.js';
 
 // ---------- Démarrage ----------
+await initStorage(); // stockage prêt (instantané sur le web ; lecture des Preferences dans l'app)
 load();
 initRenderer();
 view.quality = S.settings.quality || 'auto';
@@ -331,6 +332,8 @@ if (location.hash.startsWith('#duel=')) {
   decodeDuel(code).then((d) => { if (d) go('duelInvite', { duel: d }, false); });
 }
 show('title');
+// sauvegarde abîmée : on prévient le joueur que la copie de secours a pris le relais
+if (saveInfo.source === 'secours') setTimeout(() => toast('Sauvegarde restaurée', 'Un problème a été détecté : ta progression a été reprise depuis la copie de secours.', undefined, '#ffd23f'), 1800);
 requestAnimationFrame((t) => { last = t; frame(t); });
 setTimeout(() => { if (boot) { boot.classList.add('hide'); setTimeout(() => boot.remove(), 600); } }, 250);
 window.__astralume = { app, S, go };
