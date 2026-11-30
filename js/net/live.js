@@ -3,7 +3,8 @@
 // positions et scores, 8 fois par seconde. Le serveur est dans /server (à déployer plus tard).
 import { view } from '../engine/renderer.js';
 
-export const DEFAULT_RELAY = ''; // URL wss:// du relais une fois déployé (ex. 'wss://astralume-relay.example.org')
+import { CONFIG } from '../config.js';
+export const DEFAULT_RELAY = CONFIG.relayUrl; // URL wss:// du relais une fois déployé : à régler dans js/config.js
 
 export function relayURL(S) {
   try { const q = new URLSearchParams(location.search).get('relay'); if (q) { S.settings.relay = q; } } catch (e) { /* hors navigateur */ }

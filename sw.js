@@ -1,5 +1,5 @@
 // Service worker : met tout le jeu en cache pour jouer hors ligne
-const VERSION = 'astralume-202611301415';
+const VERSION = 'astralume-202611301515';
 const ASSETS = [
   "./",
   "assets/menus/accueil.jpg",
@@ -35,6 +35,7 @@ const ASSETS = [
   "js/audio/audio.js",
   "js/audio/music.js",
   "js/audio/sfx.js",
+  "js/config.js",
   "js/economy/achievements.js",
   "js/economy/daily.js",
   "js/economy/data.js",
