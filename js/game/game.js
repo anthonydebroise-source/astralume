@@ -16,6 +16,7 @@ import { Constellation } from './combo.js';
 import { Hud } from './hud.js';
 import { makePickup, updatePickups, drawPickups, drawCapsule, PK } from './pickups.js';
 import { haptic } from '../engine/haptics.js';
+import { logEvent, EVENTS } from '../stats.js';
 import { explode, hitSpark, deflect, sparkle, cancelPop } from './fx.js';
 import { formationSpawns, coinPattern } from '../levels/formations.js';
 import { balletsCheck } from '../levels/ballets.js';
@@ -846,6 +847,7 @@ export class Game {
     { const k = this.dropPickup('parts', x, y + 30); k.v = (b.mini ? 1 : 3) * (1 + this.diff); }
     this.lootRush = 3.5;
     this.msg(b.mini ? 'GARDIEN VAINCU !' : 'COLOSSE VAINCU !', '#ffd23f', 30, 2.4, true);
+    logEvent(EVENTS.BOSS_DEFEATED, { niveau: this.def.L, mode: this.def.mode || 'campagne', boss: b.archId, gardien: !!b.mini, duree: Math.round(this.bossT || 0) });
     haptic('boss');
     this.addScore((b.mini ? 20000 : 50000) * (1 + b.tier * 0.5) * (1 + this.diff * 0.5), x, y, true);
     this.radio('constel');

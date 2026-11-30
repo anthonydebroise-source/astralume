@@ -25,6 +25,7 @@ import './ui/screens-meta.js';
 import './ui/screens-versus.js';
 import './ui/screens-quest.js';
 import { isLit } from './economy/quest.js';
+import { logEvent, logFirstOpen, EVENTS } from './stats.js';
 import { loadCustomDecor } from './game/customdecor.js';
 import { preloadShipImages } from './game/shipimages.js';
 import { preloadBackdrops } from './ui/backdrops.js';
@@ -34,6 +35,7 @@ import { addMastery, markPerfect, masteryOf } from './economy/mastery.js';
 // ---------- Démarrage ----------
 await initStorage(); // stockage prêt (instantané sur le web ; lecture des Preferences dans l'app)
 load();
+logFirstOpen();
 initRenderer();
 view.quality = S.settings.quality || 'auto';
 cam.shakeOn = S.settings.shake !== false;
@@ -54,6 +56,7 @@ app.startLevel = (L, diff, boosts = {}) => {
   resetInput();
   clearParticles();
   const def = buildLevel(L, diff);
+  logEvent(EVENTS.LEVEL_START, { niveau: L, difficulte: diff });
   // On décolle toujours avec Étincelle et sans drone : les autres arrivent en capsules
   const g = new Game(def, { ship: 'etincelle', drones: [], boosts });
   g.onEnd = (res) => endLevel(res);
@@ -68,6 +71,7 @@ app.startMode = (mode) => {
   ensureAudio(); clearScreens(); resetInput(); clearParticles();
   const Lb = Math.min(320, S.maxLevel);
   const def = mode === 'endless' ? buildEndless(Lb) : mode === 'rush' ? buildBossRush(Lb) : mode === 'daily' ? buildDaily(dayNumber()) : mode === 'wboss' ? buildWeeklyBoss(weekIndex(dayNumber())) : buildWeekly(Lb, weekIndex(dayNumber()));
+  logEvent(EVENTS.LEVEL_START, { mode, niveau: def.L });
   const g = new Game(def, { ship: 'etincelle', drones: [], boosts: {} });
   g.onEnd = (res) => endLevel(res);
   // défis à score (jour, semaine, survie) : pas de seconde chance, sinon les scores ne sont plus comparables
@@ -83,6 +87,7 @@ app.startDuel = (o = {}) => {
   const seed = (o.ghost && o.ghost.seed) || o.seed || ((Math.random() * 2147483646) >>> 0) + 1;
   const def = buildDuel(seed, o.live ? 'race' : 'duel');
   def.ghost = o.ghost || null;
+  logEvent(EVENTS.LEVEL_START, { mode: o.live ? 'course' : 'duel', niveau: def.L });
   const g = new Game(def, { ship: 'etincelle', drones: [], boosts: {} });
   g.vs = new Versus({ record: !o.live, ghost: o.ghost, live: o.live });
   g.onEnd = (res) => endLevel(res);
@@ -103,6 +108,7 @@ app.quitToMenu = () => { if (app.game) app.game.quit(); app.game = null; clearPa
 
 function endMode(res) {
   const g = app.game, def = res.def, st = res.stats, victory = res.victory;
+  logEvent(victory ? EVENTS.LEVEL_COMPLETE : EVENTS.LEVEL_FAIL, { mode: def.mode, niveau: def.L, score: Math.round(st.score || 0), duree: Math.round(st.time || 0) });
   const got = { coins: Math.round(st.coins), crystals: st.crystals, gems: st.gems, parts: st.parts };
   const bonus = { coins: 0, crystals: 0, gems: 0, parts: 0 };
   let chest = null, shardsN = 0, line = '';
@@ -205,6 +211,7 @@ function endMode(res) {
 }
 function endLevel(res) {
   if (res.def.mode) { endMode(res); return; }
+  logEvent(res.victory ? EVENTS.LEVEL_COMPLETE : EVENTS.LEVEL_FAIL, { niveau: res.def.L, difficulte: res.def.diff, etoiles: res.stars || 0, score: Math.round(res.stats.score || 0), duree: Math.round(res.stats.time || 0) });
   const g = app.game;
   const def = res.def, st = res.stats, d = def.diff, L = def.L;
   const victory = res.victory;
