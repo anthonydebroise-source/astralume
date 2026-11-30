@@ -29,7 +29,7 @@ export function weekBonus() { return Math.min(4, Math.floor((S.daily.streak - 1)
 
 function specialUnlock() {
   const wk = Math.floor((S.daily.streak - 1) / 7);
-  const ship = SHIPS.find((s) => !ownsShip(s.id));
+  const ship = SHIPS.find((s) => !s.vip && !ownsShip(s.id));
   const drone = DRONES.find((x) => !ownsDrone(x.id));
   if (wk % 2 === 0 && drone) return { drone: drone.id };
   if (ship) return { ship: ship.id };

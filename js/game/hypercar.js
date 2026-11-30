@@ -357,6 +357,8 @@ const SPECS = {
     },
   },
 };
+// Souverain (Pass VIP) : la silhouette d'Étincelle, livrée dorée
+SPECS.souverain = { ...SPECS.etincelle, paint: '#ffc23d', accent: '#fff4d0', led: '#fff0c0', tail: '#ffd23f' };
 export const SHIP_COLORS = Object.fromEntries(Object.entries(SPECS).map(([k, v]) => [k, [v.paint, v.accent]]));
 
 // ---------- Pré-rendu ----------
@@ -471,7 +473,7 @@ export function drawHypercar(c, id, t, bank = 0, o) {
   // vaisseau dessiné (image fournie) : flammes animées du jeu + image + halo des néons + reflet qui passe
   const SI = shipImage(id);
   if (SI) {
-    const D = SI.D, im = skinned(SI, look.skin ? S.paint : null);
+    const D = SI.D, im = skinned(SI, look.skin ? S.paint : D.tint || null);
     engines(c, D.engines ? { ...S, engines: D.engines } : S, t);
     c.drawImage(im, D.x, D.y, D.w, D.h);
     if (SI.glow.complete && SI.glow.naturalWidth) {

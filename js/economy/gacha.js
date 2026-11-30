@@ -83,7 +83,7 @@ function awaken(rar) {
   };
 }
 function shipUnlockItem(rar) {
-  const locked = SHIPS.filter((s) => !ownsShip(s.id));
+  const locked = SHIPS.filter((s) => !s.vip && !ownsShip(s.id));
   if (!locked.length) return awaken(rar);
   // les vaisseaux les moins chers sortent plus souvent
   const ship = locked[Math.floor(Math.pow(Math.random(), 1.6) * locked.length)];

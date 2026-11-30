@@ -24,6 +24,7 @@ import { pauseMenu, continueMenu, briefingMenu, perkMenu } from './ui/screens-ma
 import './ui/screens-meta.js';
 import './ui/screens-versus.js';
 import './ui/screens-quest.js';
+import './ui/screens-offers.js';
 import { isLit } from './economy/quest.js';
 import { logEvent, logFirstOpen, EVENTS } from './stats.js';
 import { loadCustomDecor } from './game/customdecor.js';

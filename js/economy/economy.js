@@ -97,11 +97,11 @@ export function evolveShip(id) {
 function evoDmg(ev) { return 1 + [0, 0.1, 0.2, 0.2, 0.3, 0.3, 0.45][ev || 0]; }
 // ---------- Peintures ----------
 export const SKIN_COST = [null, { gems: 120 }, { gems: 240 }, { gems: 400 }];
-export const SKIN_PERKS = ['Peinture d’origine', 'Puissance +15 %', 'Surchauffe : cadence +15 %, spéciale +20 %', 'Aura de foudre : décharge qui efface les tirs proches et frappe les aliens'];
+export const SKIN_PERKS = ['Peinture d’origine', 'Puissance +15 %', 'Surchauffe : cadence +15 %, spéciale +20 %', 'Aura de foudre : décharge qui efface les tirs proches et frappe les aliens', 'Livrée exclusive du Pack de départ (cosmétique)'];
 export function skinOwned(id, i) { const s = S.ships[id]; return i === 0 || !!(s && s.skins && s.skins.includes(i)); }
 export function buySkin(id, i) {
   const s = S.ships[id];
-  if (!s || skinOwned(id, i) || !pay(SKIN_COST[i])) return false;
+  if (!s || skinOwned(id, i) || !SKIN_COST[i] || !pay(SKIN_COST[i])) return false; // peinture exclusive : pas en vente
   s.skins = (s.skins || []).concat(i); s.skin = i;
   saveSoon(); emit('ship', id);
   return true;

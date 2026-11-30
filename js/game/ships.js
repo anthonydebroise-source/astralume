@@ -287,6 +287,8 @@ const SP = {
   },
 };
 
+// Souverain (Pass VIP) : armement et spéciale d'Étincelle
+W.souverain = W.etincelle; SP.souverain = SP.etincelle;
 export const SHIP_FX = {};
 for (const id of Object.keys(W)) SHIP_FX[id] = { draw: SHIP_ART[id], weapon: W[id], special: SP[id] };
 

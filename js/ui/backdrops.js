@@ -17,7 +17,7 @@ const SCREEN = {
   title: 'accueil', hub: 'accueil', settings: 'accueil', achievements: 'tresors',
   quest: 'couronne', hangar: 'hangar', shop: 'hangar',
   modes: 'modes', versus: 'modes', duelInvite: 'modes',
-  chests: 'tresors', wheel: 'tresors', missions: 'tresors', trophies: 'tresors',
+  chests: 'tresors', wheel: 'tresors', offers: 'tresors', missions: 'tresors', trophies: 'tresors',
 };
 const imgs = {};
 function img(k) {

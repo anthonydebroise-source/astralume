@@ -14,6 +14,9 @@ import { drawDroneIcon } from '../game/drones.js';
 import { ctx, setT, baseT, view, setQuality, cam } from '../engine/renderer.js';
 import { haptic, setHaptics } from '../engine/haptics.js';
 import { masteryOf } from '../economy/mastery.js';
+import { adButton } from './screens-offers.js';
+import { restaurerAchats, isVip } from '../monetisation.js';
+import { CONFIG } from '../config.js';
 import { glow } from '../engine/sprites.js';
 import { fx } from '../engine/particles.js';
 import { iconURL, ICONS, drawShard } from '../game/art.js';
@@ -29,7 +32,7 @@ const topbar = (title, extra) => h('div', { class: 'topbar' }, iconBtn(SVG.back,
 function sectTabs(items, active) {
   return h('div', { class: 'tabs secttabs' }, ...items.map(([k, label, fn, n]) => h('button', { class: 'tab' + (k === active ? ' on' : ''), onclick: () => { if (k !== active) { sfx.ui(); fn(); } } }, label, n ? h('span', { class: 'badge', style: 'position:static;display:inline-flex;margin-left:4px;transform:scale(.8)' }, n) : null)));
 }
-const treasureTabs = (a) => sectTabs([['chests', 'Coffres', () => go('chests', {}, false), (S.freeChests || []).length], ['wheel', 'Roue', () => go('wheel', {}, false), wheelCost() === null ? 1 : 0]], a);
+const treasureTabs = (a) => sectTabs([['chests', 'Coffres', () => go('chests', {}, false), (S.freeChests || []).length], ['wheel', 'Roue', () => go('wheel', {}, false), wheelCost() === null ? 1 : 0], ['offers', 'Offres', () => go('offers', {}, false), 0]], a);
 const deny = () => toast('Ressources insuffisantes', 'Jouez, ouvrez des coffres et réussissez des missions !', SVG.lock, '#ff4f6e');
 function buyBtn(cost, label, onBuy, cls = 'gold small') {
   if (!cost) return h('span', { class: 'tag', style: 'color:#47ffa3' }, 'MAX');
@@ -79,10 +82,12 @@ function skinPanel(sh) {
       if (owned) { E.setSkin(sh.id, i); previewSkin = null; refresh(); }
       else { previewSkin = i; previewShip = sh.id; refresh(); }
     } }, h('span', { class: 'sw' }), h('div', { class: 'sk-t' }, h('b', null, sk.name), h('small', null, E.SKIN_PERKS[i])),
-      cur ? h('em', { class: 'on' }, 'ÉQUIPÉE') : owned ? h('em', null, 'Équiper') : h('em', null, h('img', { src: iconURL('gems', 32), alt: '' }), String(E.SKIN_COST[i].gems))));
+      cur ? h('em', { class: 'on' }, 'ÉQUIPÉE') : owned ? h('em', null, 'Équiper') : sk.exclusive ? h('em', null, '🎁 Pack') : h('em', null, h('img', { src: iconURL('gems', 32), alt: '' }), String(E.SKIN_COST[i].gems))));
   });
   const p = h('div', { class: 'hs-pane' }, grid);
-  if (previewSkin !== null && previewShip === sh.id && !E.skinOwned(sh.id, previewSkin)) {
+  if (previewSkin !== null && previewShip === sh.id && !E.skinOwned(sh.id, previewSkin) && list[previewSkin].exclusive) {
+    p.append(h('div', { class: 'muted small center', style: 'margin-top:6px' }, 'Peinture exclusive du Pack de départ.'), btn('Voir l’offre', 'gold wide', () => go('offers')));
+  } else if (previewSkin !== null && previewShip === sh.id && !E.skinOwned(sh.id, previewSkin)) {
     const c = E.SKIN_COST[previewSkin];
     p.append(buyBtn(c, 'Acheter « ' + list[previewSkin].name + ' »', () => { if (E.buySkin(sh.id, previewSkin)) { previewSkin = null; flash(sh.color, 0.4); sfx.upgrade(); refresh(); } }, 'gold wide'));
   } else p.append(h('div', { class: 'muted small center', style: 'margin-top:6px' }, 'Chaque peinture change la couleur et donne un bonus à ce vaisseau.'));
@@ -107,7 +112,7 @@ function infoPanel(sh) {
     h('div', { class: 'rline' }, h('span', null, 'Arme'), h('b', null, sh.weapon)),
     h('div', { class: 'rline' }, h('span', null, 'Spéciale'), h('b', { style: `color:${sh.color}` }, sh.special)),
     h('div', { class: 'muted small', style: 'margin-top:4px' }, sh.sdesc),
-    h('div', { class: 'drone-help', style: 'margin-top:10px' }, h('b', null, 'En partie'), sh.id === 'etincelle' ? 'Étincelle est ton vaisseau de départ : tu décolles toujours avec lui.' : 'Tu décolles avec Étincelle. Pendant le niveau, des aliens volent des capsules (2 par niveau, plus une sur le colosse) : abats le porteur, puis attrape la capsule quand elle montre ce vaisseau. Le favori ★ apparaît en premier.'));
+    h('div', { class: 'drone-help', style: 'margin-top:10px' }, h('b', null, 'En partie'), sh.id === 'etincelle' ? 'Étincelle est ton vaisseau de départ : tu décolles toujours avec lui.' : sh.vip ? 'Une fois le Pass VIP acquis, Souverain arrive en partie par capsule comme les autres vaisseaux (abats le porteur, attrape la capsule).' : 'Tu décolles avec Étincelle. Pendant le niveau, des aliens volent des capsules (2 par niveau, plus une sur le colosse) : abats le porteur, puis attrape la capsule quand elle montre ce vaisseau. Le favori ★ apparaît en premier.'));
 }
 function shipsTab() {
   const sh = SHIPS[hangarIdx];
@@ -145,6 +150,7 @@ function shipsTab() {
     out.push(shipSub === 'evo' ? evoPanel(sh) : shipSub === 'skins' ? skinPanel(sh) : shipSub === 'mods' ? modsPanel(sh) : infoPanel(sh));
   } else {
     const can = S.maxLevel >= sh.req;
+    if (sh.vip) { out.push(infoPanel(sh), h('div', { class: 'center', style: 'margin-top:8px' }, btn('👑 Inclus dans le Pass VIP', 'gold wide', () => go('offers')))); return out; }
     out.push(infoPanel(sh), h('div', { class: 'center', style: 'margin-top:8px' },
       can ? buyBtn(sh.cost, 'Débloquer', () => { if (E.unlockShip(sh.id)) { flash(sh.color, 0.4); sfx.chestOpen(2); refresh(); } }, 'gold big wide')
         : h('p', { class: 'muted small' }, h('span', { html: SVG.lock, style: 'display:inline-block;width:16px;vertical-align:-3px' }), ` Niveau ${sh.req} requis (ou coffre légendaire).`)));
@@ -235,7 +241,9 @@ register('chests', {
     const odds = h('div', { class: 'odds' }, h('b', null, ''), ...['neon', 'prism', 'astral'].map((id) => h('b', { style: `color:${CHESTS[id].color}` }, CHESTS[id].name.replace('Coffre ', ''))));
     RARITY.forEach((r, i) => { odds.append(h('b', { style: `color:${r.color}` }, r.name)); for (const id of ['neon', 'prism', 'astral']) { const o = CHESTS[id].odds; odds.append(h('span', null, (o[i] / o.reduce((a, b) => a + b, 0) * 100).toFixed(1) + ' %')); } });
     return h('div', null, topbar('Trésors'), treasureTabs('chests'), h('div', { class: 'scroll' },
-      freeBox, row,
+      freeBox,
+      h('div', { class: 'ad-panel' }, adButton('chest', 'Coffre Néon gratuit', () => { S.freeChests = S.freeChests || []; S.freeChests.push('neon'); saveSoon(); openFlow('neon', true); }, { outText: 'Coffre gratuit déjà récupéré aujourd’hui : reviens demain !' })),
+      row,
       h('div', { class: 'panel', style: 'margin-top:10px' }, h('div', { class: 'subtitle', style: 'margin-top:0' }, 'Garantie anti-malchance'),
         h('div', { class: 'pity', html: `Objet <b style="color:${RARITY[1].color}">Rare ou mieux</b> garanti dans <b>${pl.r}</b> ouverture(s)<br>Objet <b style="color:${RARITY[2].color}">Épique ou mieux</b> garanti dans <b>${pl.e}</b><br>Objet <b style="color:${RARITY[3].color}">Légendaire</b> garanti dans <b>${pl.l}</b>` })),
       h('div', { class: 'panel' }, h('div', { class: 'subtitle', style: 'margin-top:0' }, 'Probabilités'), odds,
@@ -416,6 +424,7 @@ register('wheel', {
     }, { onDeny: deny });
     return h('div', null, topbar('Trésors'), treasureTabs('wheel'), stage,
       h('p', { class: 'muted center small' }, `Un tour gratuit par jour, puis jusqu’à 3 tours payés en pièces. Tours payés aujourd’hui : ${S.wheel.paid}/3`), b,
+      cost === null ? null : h('div', { class: 'ad-panel', style: 'margin:8px 14px 0' }, adButton('wheel', 'Tour de roue bonus', () => { S.wheel.free = (S.wheel.free || 0) + 1; saveSoon(); refresh(); }, { hideWhenOut: true })),
       (() => { const tot = WHEEL.reduce((a, x) => a + x.w, 0); return h('details', { class: 'odds-d' }, h('summary', null, 'Probabilités de la roue'), h('div', { class: 'odds-w' }, ...WHEEL.map((x) => h('span', { style: `color:${x.color}` }, `${x.label} ${(x.w / tot * 100).toFixed(1)} %`)))); })());
   },
 });
@@ -500,6 +509,9 @@ register('settings', {
         h('div', { class: 'setting' }, h('div', { class: 'lab' }, 'Qualité', h('small', null, 'Auto ajuste la résolution pour garder 60 i/s')), seg([['auto', 'Auto'], ['high', 'Haute'], ['med', 'Moy.'], ['low', 'Éco']], s.quality, (v) => { s.quality = v; setQuality(v); saveSoon(); })),
         h('div', { class: 'setting' }, h('div', { class: 'lab' }, 'Tremblements d’écran'), sw(s.shake, () => { s.shake = !s.shake; cam.shakeOn = s.shake; saveSoon(); })),
         h('div', { class: 'setting' }, h('div', { class: 'lab' }, 'Vibrations', h('small', null, 'Impacts, explosions, colosse vaincu')), sw(s.haptics !== false, () => { s.haptics = s.haptics === false; setHaptics(s.haptics); if (s.haptics) haptic('break'); saveSoon(); }))),
+      h('div', { class: 'subtitle' }, 'Achats'),
+      h('div', { class: 'panel' }, h('p', { class: 'small', style: 'margin-top:0' }, isVip() ? '👑 Pass VIP actif : les récompenses des pubs sont immédiates.' : 'Les achats sont facultatifs : tout le jeu se joue sans payer.' + (CONFIG.iap.real ? '' : ' (mode test : achats simulés)')),
+        h('div', { class: 'row', style: 'gap:8px' }, btn('Offres', 'small', () => go('offers')), btn('Restaurer mes achats', 'ghost small', async () => { const r = await restaurerAchats(); toast('Restauration', r.rendus.length ? `${r.rendus.length} achat(s) restauré(s).` : 'Aucun achat à restaurer sur ce compte.', SVG.star, '#38f2ff'); refresh(); }))),
       h('div', { class: 'subtitle' }, 'Progression'),
       h('div', { class: 'panel' }, h('p', { class: 'small' }, 'Votre progression est sauvegardée automatiquement sur cet appareil.'),
         btn('Réinitialiser la partie', 'ghost small', () => confirmBox('Tout effacer ?', 'Toute votre progression sera définitivement perdue.', 'Effacer', () => confirmBox('Vraiment ?', 'Dernière confirmation.', 'Oui, effacer', () => resetSave())))),

@@ -55,6 +55,11 @@ export const SHIPS = [
     desc: 'Légendaire. Crache un torrent de flammes et renaît une fois par niveau.',
     weapon: 'Torrent de flammes', special: 'Brasier', sdesc: 'Des ailes de feu géantes déferlent sur tout l’écran.',
     cost: { gems: 160, parts: 140 }, req: 151 },
+  // exclusif Pass VIP (jamais dans les coffres ni les cadeaux) : une Étincelle dorée aux tirs renforcés
+  { id: 'souverain', name: 'Souverain', rarity: 3, vip: true, color: '#ffc23d', color2: '#fff4d0',
+    desc: 'Exclusif Pass VIP. Une Étincelle de légende : coque d’or, tirs jumelés et Nova royale.',
+    weapon: 'Tirs jumelés dorés', special: 'Nova royale', sdesc: 'Trois anneaux de choc dorés balaient l’écran et changent les tirs ennemis en pièces.',
+    cost: null, req: 1 },
 ];
 export const SHIP_BY_ID = Object.fromEntries(SHIPS.map((s) => [s.id, s]));
 export const shardName = (id) => 'Éclat ' + (SHIP_BY_ID[id] ? SHIP_BY_ID[id].name : '');

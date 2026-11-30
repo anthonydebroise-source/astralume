@@ -37,7 +37,7 @@ export function achValue(a) {
   switch (a.stat) {
     case '$stars': return totalStars();
     case '$world': return Math.floor((Math.min(320, S.maxLevel) - 1) / 10) + 1;
-    case '$ships': return SHIPS.filter((s) => ownsShip(s.id)).length;
+    case '$ships': return SHIPS.filter((s) => !s.vip && ownsShip(s.id)).length;
     case '$drones': return DRONES.filter((d) => ownsDrone(d.id)).length;
     case '$pilot': return S.pilot.lvl;
     case '$streak': return S.daily.best || S.daily.streak || 0;

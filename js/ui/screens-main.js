@@ -22,6 +22,8 @@ import { iconURL } from '../game/art.js';
 import { versusPanel } from './screens-versus.js';
 import { objective, claimableAll, currentCycle, CYCLES, litCount, nextBig, starExtra, STARS } from '../economy/quest.js';
 import { unlocked, unlockOf, nextUnlock, pendingUnlocks, markUnlocksSeen } from '../economy/unlocks.js';
+import { adButton, doubleGainsBox, offerPackPopup } from './screens-offers.js';
+import { montrerPubRecompense, packAProposer } from '../monetisation.js';
 import { fmt, TAU } from '../engine/math.js';
 import { sfx } from '../audio/sfx.js';
 import { music } from '../audio/music.js';
@@ -52,7 +54,7 @@ register('title', {
       h('div', { class: 'freeplay' }, 'FREE PLAY · CRÉDITS ∞'),
       h('div', { class: 'tap arcade-tap' }, h('span', { class: 'chev' }, '▶'), 'Touche pour jouer', h('span', { class: 'chev r' }, '◀')),
       h('div', { class: 'title-feats' }, '320 niveaux', h('i', null, '✦'), '10 vaisseaux', h('i', null, '✦'), '7 colosses'),
-      h('div', { class: 'ver' }, 'v' + app.version + ' · sans pub · sans achat'));
+      h('div', { class: 'ver' }, 'v' + app.version + ' · aucune pub imposée'));
     drawTitleScene.slammed = false;
     widget(scene, (r, t) => drawTitleScene(r, t, S.ship));
     el.addEventListener('click', () => { ensureAudio(); sfx.open(); music.play('menu'); go('hub', {}, false); });
@@ -134,7 +136,9 @@ register('hub', {
     // récit d'abord (prologue, étoiles rallumées), puis le cadeau du jour
     setTimeout(() => {
       if (ui.current !== 'hub') return;
-      import('./screens-quest.js').then((Q) => Q.runTales()).then(() => unlockPopup()).then(() => { if (ui.current === 'hub' && unlocked('missions') && S.daily.pending && !document.querySelector('.modal-back')) dailyPopup(); });
+      import('./screens-quest.js').then((Q) => Q.runTales()).then(() => unlockPopup())
+        .then(() => (ui.current === 'hub' && packAProposer() && !document.querySelector('.modal-back') ? offerPackPopup() : null))
+        .then(() => { if (ui.current === 'hub' && unlocked('missions') && S.daily.pending && !document.querySelector('.modal-back')) dailyPopup(); });
     }, 450);
   },
 });
@@ -496,7 +500,10 @@ export function continueMenu(game) {
     const b = btn(h('span', { class: 'cont-btn' }, 'Repartir pour ', h('img', { src: iconURL(k, 64), alt: '' }), h('b', null, String(amount))), 'green big wide' + (ok ? '' : ' cant'),
       () => { if (!pay(cost)) return; clearInterval(tick); m.close(); game.revive(); }, { onDeny: () => toast('Pas assez de ' + C.name.toLowerCase(), 'Gagnes-en en jouant !', SVG.lock, '#ff4f6e') });
     items.push(b);
-  } else items.push(h('p', { class: 'center' }, 'Plus de seconde chance pour ce niveau.'));
+  } else items.push(h('p', { class: 'center' }, 'Plus de seconde chance payante pour ce niveau.'));
+  // pub à récompense : une fois par partie, toujours au choix
+  const adc = adButton('continue', 'Continuer gratuitement', () => { m.close(); game.revive(); }, { game, hideWhenOut: true });
+  if (adc) items.push(h('div', { style: 'height:6px' }), adc);
   items.push(h('div', { style: 'height:8px' }), btn('Abandonner', 'ghost wide', () => { m.close(); game.finish(false); }));
   m = modal(items, { dismiss: false, cls: 'cont-modal' });
 }
@@ -558,6 +565,7 @@ register('results', {
         h('div', { class: 'row' }, h('b', null, (R.mastery.up ? 'NOUVEAU RANG : ' : 'Maîtrise ') + R.mastery.name.toUpperCase()), h('div', { class: 'spacer' }), h('span', { class: 'muted small' }, SHIP_BY_ID[R.mastery.ship].name + ' · +' + (2 * R.mastery.rank) + ' % dégâts')),
         h('div', { class: 'bar' }, h('i', { style: `width:${Math.round(R.mastery.k * 100)}%;background:${R.mastery.col}` }))) : null,
       lines.children.length ? lines : null,
+      R.versus && R.versus.kind !== 'daily' ? null : doubleGainsBox(R),
       h('div', { class: 'panel res-xp' }, h('div', { class: 'row' }, h('b', null, `Pilote niv. ${R.lvlFrom}`), h('div', { class: 'spacer' }), h('span', { class: 'muted small' }, `+${R.xp} XP`)), xpb),
       statsLine,
     ].filter(Boolean));
