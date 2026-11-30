@@ -42,6 +42,13 @@ const SONGS = {
     chords: [[0, 3, 7], [-4, 0, 3], [3, 7, 10], [-2, 2, 5], [0, 3, 7], [-4, 0, 3], [-2, 2, 5], [-5, -1, 2]],
     melody: mel(['0.6:7 6.2:5 8.8:12', '0.6:10 6.2:8 8.8:3', '0.6:5 6.2:7 8.4:10 12.4:12', '0.12:14 12.4:12',
       '0.6:15 6.2:14 8.8:12', '0.6:10 6.2:12 8.8:15', '0.6:14 6.2:12 8.8:10', '0.16:13']) },
+  // Thème des menus : épique et entraînant (la mineur, i–VI–III–VII puis iv–VI–VII–V), refrain dès l'arrivée,
+  // grosse caisse qui pompe, arpège en doubles croches, accords plaqués en contretemps et contre-chant au refrain
+  astral: { bpm: 116, root: 57, drums: 'four', bass: 'pump', arp: 'up16', lead: 'saw', intro: 1, form: [3, 1, 3, 2], stabs: true,
+    chords: [[0, 3, 7], [-4, 0, 3], [3, 7, 10], [-2, 2, 5], [5, 8, 12], [-4, 0, 3], [-2, 2, 5], [-5, -1, 2]],
+    melody: mel(['0.3:12 3.1:14 4.4:15 8.2:19 10.2:17 12.4:15', '0.4:12 4.2:15 6.2:17 8.6:20 14.2:19', '0.3:19 3.1:17 4.4:15 8.2:14 10.2:15 12.4:19', '0.6:22 6.2:19 8.8:14',
+      '0.3:17 3.1:19 4.4:20 8.2:24 10.2:22 12.4:20', '0.4:20 4.2:19 6.2:17 8.6:15 14.2:17', '0.4:19 4.4:22 8.4:26 12.4:24', '0.8:23 8.4:20 12.4:16']),
+    counter: mel(['0.8:7 8.8:3', '0.8:3 8.8:0', '0.8:7 8.8:10', '0.8:10 8.8:5', '0.8:8 8.8:12', '0.8:12 8.8:7', '0.8:5 8.8:10', '0.8:11 8.8:8']) },
   chill: { bpm: 94, root: 50, drums: 'half', bass: 'long', arp: 'chill8', lead: 'bell',
     chords: [[0, 3, 7, 10], [-4, 0, 3, 7], [3, 7, 10, 14], [-2, 2, 5], [0, 3, 7, 10], [-4, 0, 3, 7], [5, 8, 12, 15], [7, 10, 14]],
     melody: mel(['0.6:12 6.2:10 8.8:7', '0.4:5 4.4:7 8.6:8 14.2:7', '0.6:3 6.2:5 8.4:7 12.4:10', '0.12:12 12.4:10',
@@ -49,7 +56,7 @@ const SONGS = {
 };
 // Morceau par nom de piste (monde) avec transposition et tempo propres
 const TRACKS = {
-  title: ['anthem', 0, 0], menu: ['chill', 0, 0],
+  title: ['astral', 0, 0], menu: ['astral', 0, 0],
   nebula: ['hero', 0, 0], coral: ['groove', 0, 0], amber: ['dark', 2, 0], swamp: ['dark', -1, -4], glacier: ['bright', 0, 0],
   reef: ['hero', 3, -2], volcano: ['dark', 0, 4], hive: ['dark', 5, -2], dunes: ['groove', 2, 4], quantum: ['hero', -2, 4],
   spores: ['bright', -3, -4], heart: ['boss', 3, -6], boss: ['boss', 0, 0], boss2: ['boss', 3, -6], bonus: ['bright', 5, 6], challenge: ['dark', 3, 6],
@@ -100,15 +107,20 @@ export const music = {
   timer: null, layers: null, intensity: 0.6,
 
   play(name, force = false) {
+    // menus : toujours à pleine énergie (sinon on héritait de l'intensité basse d'une fin de partie)
+    if (name === 'menu' || name === 'title') this.setIntensity(0.85);
     if (this.name === name && !force && this.s) return;
-    this.stopLayers();
     const T = TRACKS[name] || TRACKS.nebula;
+    // même morceau (ex. titre -> accueil) : on continue sans couper
+    if (!force && this.s && this.s === SONGS[T[0]] && this.tr === T[1] && this.bpm === this.s.bpm + T[2]) { this.name = name; return; }
+    this.stopLayers();
     this.name = name;
     this.s = SONGS[T[0]];
     this.tr = T[1];
     this.bpm = this.s.bpm + T[2];
     this.sd = 60 / this.bpm / 4;
     this.step = 0;
+    if (name === 'menu' || name === 'title') this.intensity = 0.85;
     this.p0 = performance.now() / 1000 + 0.1;
     if (A.ctx) this.begin();
     if (!this.timer) this.timer = setInterval(() => this.tick(), 25);
@@ -172,13 +184,14 @@ export const music = {
   playStep(step, t) {
     const S = this.s, L = this.layers, sd = this.sd, tr = this.tr;
     const st = step % 16, bar = Math.floor(step / 16), b8 = bar % 8, sec = Math.floor(bar / 8);
-    const intro = bar < 2;
+    const intro = bar < (S.intro ?? 2);
     const root = S.root + tr;
     const chord = S.chords[b8].map((x) => root + x);
     // Nappe : un accord par mesure
     if (st === 0) { pad(t, chord.map((m) => m + 12), sd * 16, L.pad, S.lead === 'bell' ? 0.05 : 0.04); if (b8 === 0 && sec > 0 && sec % 2 === 0) crash(t, L.drums); }
     // Pont : toutes les 4 sections, 4 mesures sans grosse caisse ni basse, avec montée
-    const brk = sec % 4 === 2 && b8 < 4 && !S.hard;
+    const phase = S.form ? S.form[sec % S.form.length] : sec % 4;
+    const brk = phase === 2 && b8 < 4 && !S.hard;
     if (brk && b8 === 3 && st === 0) riser(t, sd * 16, L.drums);
     // Basse
     if (!intro && !brk) bassLine(S.bass, st, t, chord[0] + (S.bassOct ?? -12), chord, sd, L.bass, b8);
@@ -187,12 +200,14 @@ export const music = {
     else if (!intro || S.drums === 'half') drums(S.drums, st, t, L, b8, this.intensity, sd);
     // Forme en 4 sections (32 mesures) : 0 = groove sans thème, 1 = thème doux,
     // 2 = pont (écho du thème, notes longues seulement), 3 = refrain. Le thème ne tourne donc pas en boucle.
-    const phase = sec % 4;
+    // refrain : accords plaqués sur les contretemps + contre-chant grave (plus de corps, plus d'élan)
+    if (S.stabs && phase === 3 && !brk && !intro && st % 4 === 2) for (const m of chord) lead('pluck', t, m + 12, sd * 0.9, L.arp, 0.32);
+    if (S.counter && phase === 3 && bar >= 1) { const ms = b8 * 16 + st; for (const [s0, len, semi] of S.counter) if (s0 === ms) lead('square', t, root + semi, len * sd * 0.92, L.lead, 0.42); }
     // Arpège : présent surtout quand le thème se tait, motif qui change d'une section à l'autre
     const arpStyle = phase === 2 ? (S.arp === 'gate16' ? 'gate16' : 'chill8') : S.arp;
     if (phase === 0 || phase === 2 || st % 2 === 0) arp(arpStyle, st, t, chord, sd, L.arp, step, phase === 1 || phase === 3 ? 0.55 : 1);
     // Mélodie (une octave plus bas qu'avant : plus chaude, moins perçante)
-    if (bar >= 2) {
+    if (bar >= (S.intro ?? 2)) {
       const ms = b8 * 16 + st, lo = S.hard ? 12 : 0;
       for (const [s0, len, semi] of S.melody) {
         if (s0 !== ms) continue;

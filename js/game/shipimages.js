@@ -4,6 +4,10 @@
 export const SHIP_IMG = {
   etincelle: { src: 'assets/ships/etincelle.png', glow: 'assets/ships/etincelle-glow.png', x: -32, y: -35, w: 64, h: 72.3,
     engines: [[5.8, 33.4, 3.1], [22.1, 26.4, 1.25], [16.6, 24.2, 1.2]] },
+  essaim: { src: 'assets/ships/essaim.png', glow: 'assets/ships/essaim-glow.png', x: -32, y: -35.4, w: 64, h: 72.8,
+    engines: [[19.4, 29.6, 3.0], [7.4, 36.6, 3.0]] },
+  lance: { src: 'assets/ships/lance.png', glow: 'assets/ships/lance-glow.png', x: -32, y: -33, w: 64, h: 64.4,
+    engines: [[4.1, 27.2, 1.9], [11.2, 23.8, 1.1]] },
 };
 const cache = {};
 export function preloadShipImages() { for (const id in SHIP_IMG) shipImage(id); }
