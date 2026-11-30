@@ -345,7 +345,7 @@ function drawStarMap(r, t, c) {
   baseT();
   g.save(); g.beginPath(); g.rect(x0, y0, W, H); g.clip();
   // fond : voile sombre + nébuleuses aux couleurs des actes
-  g.fillStyle = 'rgba(4,3,10,0.62)'; g.fillRect(x0, y0, W, H);
+  g.fillStyle = 'rgba(4,3,10,0.3)'; g.fillRect(x0, y0, W, H); // la nébuleuse du fond reste visible
   g.globalCompositeOperation = 'lighter';
   for (const [nA, yb, yt] of BANDS) {
     const A = ACTS[nA - 1], cy = y0 + ((yb + yt) / 2) * H, gl = glow(A.color, 32);

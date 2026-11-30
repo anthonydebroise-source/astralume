@@ -1,7 +1,12 @@
 // Service worker : met tout le jeu en cache pour jouer hors ligne
-const VERSION = 'astralume-202611291439';
+const VERSION = 'astralume-202611301048';
 const ASSETS = [
   "./",
+  "assets/menus/accueil.jpg",
+  "assets/menus/couronne.jpg",
+  "assets/menus/hangar.jpg",
+  "assets/menus/modes.jpg",
+  "assets/menus/tresors.jpg",
   "assets/ships/etincelle-glow.png",
   "assets/ships/etincelle.png",
   "css/style.css",
@@ -88,6 +93,7 @@ const ASSETS = [
   "js/net/ghost.js",
   "js/net/live.js",
   "js/ui/art-ui.js",
+  "js/ui/backdrops.js",
   "js/ui/chest3d.js",
   "js/ui/icons.js",
   "js/ui/screens-main.js",

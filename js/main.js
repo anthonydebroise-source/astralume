@@ -27,7 +27,8 @@ import './ui/screens-quest.js';
 import { isLit } from './economy/quest.js';
 import { loadCustomDecor } from './game/customdecor.js';
 import { preloadShipImages } from './game/shipimages.js';
-loadCustomDecor(); preloadShipImages();
+import { preloadBackdrops } from './ui/backdrops.js';
+loadCustomDecor(); preloadShipImages(); preloadBackdrops();
 import { addMastery, markPerfect, masteryOf } from './economy/mastery.js';
 
 // ---------- Démarrage ----------

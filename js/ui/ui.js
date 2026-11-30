@@ -1,5 +1,6 @@
 // Noyau de l'interface : écrans DOM, barre des monnaies, toasts, fenêtres, scène de fond animée
 import { view, ctx, canvas, baseT, setT } from '../engine/renderer.js';
+import { drawBackdrop } from './backdrops.js';
 import { fx, updateParticles, drawParticles } from '../engine/particles.js';
 import { glow } from '../engine/sprites.js';
 import { TAU, rand, fmt, ease } from '../engine/math.js';
@@ -194,6 +195,7 @@ export function setMenuWorld(w) {
 export function menuUpdate(dt) {
   if (!ui.menuBG) setMenuWorld(Math.floor((Math.min(320, S.maxLevel) - 1) / 10));
   ui.menuBG.update(dt, 0.6);
+  ui.bgT = (ui.bgT || 0) + dt;
   updateParticles(dt);
   for (const w of ui.widgets) w.t += dt;
   for (let i = ui.flyers.length - 1; i >= 0; i--) {
@@ -204,7 +206,8 @@ export function menuUpdate(dt) {
   tickCur();
 }
 export function menuDraw() {
-  ui.menuBG.draw();
+  // fond peint propre à l'écran (accueil, hangar, Couronne…) ; sinon le décor du monde
+  if (!drawBackdrop(ui.current, ui.bgT || 0)) ui.menuBG.draw();
   ctx.globalCompositeOperation = 'source-over';
   for (const w of ui.widgets) {
     if (!w.el.isConnected) continue;
