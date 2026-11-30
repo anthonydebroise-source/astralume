@@ -5,6 +5,7 @@
 //  • couche de stockage interchangeable : navigateur aujourd'hui, Capacitor Preferences demain.
 // =====================================================================
 import { surPause } from '../platform.js';
+import { NATIVE } from '../config.js'; // sert à la ligne « STORE » ci-dessous, le jour du passage à l'app
 
 // ---------- Clés de stockage ----------
 const KEY = 'astralume.save.v1';          // sauvegarde principale (nom historique conservé)
@@ -41,8 +42,8 @@ export function capacitorStorage() {
     remove(k) { mem.delete(k); const pr = P(); if (pr) pr.remove({ key: k }).catch(() => {}); },
   };
 }
-// ▼▼▼ LA LIGNE À CHANGER pour passer à l'app : « let STORE = capacitorStorage(); » ▼▼▼
-let STORE = webStorage;
+// ▼▼▼ LA LIGNE À CHANGER pour passer à l'app : « let STORE = NATIVE ? capacitorStorage() : webStorage; » ▼▼▼
+let STORE = webStorage; void NATIVE;
 // ▲▲▲
 export async function initStorage() {
   try { await STORE.init(); } catch (e) { console.warn('Stockage natif indisponible, repli sur le navigateur', e); STORE = webStorage; }

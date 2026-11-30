@@ -7,7 +7,7 @@ La Nuée, une faune bioluminescente, dévore la lumière des étoiles : vous êt
 - Boss tous les 5 niveaux : gardiens (niveaux x-5) et colosses (x-10), avec des parties à détruire une à une
 - 10 vaisseaux, 7 drones, attaques spéciales, super mode Hypernova
 - Économie complète : pièces, cristaux, gemmes, composants, coffres, roue, missions, succès, cadeau quotidien
-- Aucune publicité, aucun achat. Graphismes et sons entièrement générés par le code (aucune image ni aucun son externe).
+- Aucune pub imposée : pubs à récompense et achats facultatifs (simulés pour l'instant, voir `LISEZMOI_MONETISATION.md`). Tout est local : aucune ressource chargée depuis Internet.
 
 ## Adresse du jeu
 
@@ -83,6 +83,9 @@ La page `dev-play.html?L=10&ship=lance` lance directement un niveau (outil de d�
 index.html, manifest.webmanifest, sw.js   PWA (plein écran, hors ligne)
 css/style.css                             interface néon
 js/main.js                                démarrage, boucle, récompenses de fin de niveau
+js/config.js                              réglages modifiables (prix, limites de pubs, équilibrage, web / app)
+js/monetisation.js, js/stats.js           pubs et achats (simulés), statistiques — voir LISEZMOI_MONETISATION.md
+js/platform.js                            différences web / app iPhone (partage, vibrations, pause, liens)
 js/app.js                                 état partagé
 js/engine/   rendu, sprites en cache, particules, contrôle tactile, maths
 js/audio/    bus audio, bruitages synthétisés, séquenceur de musique procédurale
@@ -92,4 +95,5 @@ js/levels/   32 mondes, générateur de niveaux, formations
 js/economy/  sauvegarde, monnaies, coffres et roue, quotidien, succès
 js/ui/       écrans (accueil, carte, hangar, atelier, coffres, roue, missions…)
 tools/build.mjs   génération des icônes et de la liste de cache
+tools/capacitor-www.mjs   dossier www/ pour l'app iPhone (Capacitor)
 ```
