@@ -621,6 +621,7 @@ export class Boss {
     this.col = { c1: g.pal.enemy, c2: g.pal.enemy2, cg: g.pal.eglow, dk: g.pal.edark };
     this.coreAtt = ['spiral3'];
     this.coreCd = 3; this.coreIdx = 0; this.coreOpen = false; this.coreNeeds = 0.5;
+    this.fury = false; this.lightCd = 1; // Furie : plus aucune partie armée, le noyau prend le relais
     this.A.build(this);
     // Armes, blessures et grandes attaques propres à ce colosse
     const plan = PLAN[this.archId], pa = PART_ATT[this.archId];
@@ -700,10 +701,31 @@ export class Boss {
     for (const p of this.parts) p.flash = Math.max(0, p.flash - dt);
     this.layout(this.t);
   }
+  // Furie : toutes les parties qui tiraient sont tombées → le noyau attaque sans relâche jusqu'au bout
+  enterFury() {
+    const g = this.g;
+    this.fury = true;
+    g.msg(this.mini ? 'FURIE DU GARDIEN !' : 'FURIE DU COLOSSE !', '#ff4f6e', 24, 1.6);
+    g.later(0.9, () => !this.dead && this.state === 'fight' && g.msg('Il ne lui reste que son noyau : achève-le !', '#ffffff', 15, 1.8));
+    sfx.roar(); flash('#ff3a5a', 0.3); addShake(0.35); haptic('break');
+    this.coreCd = Math.min(this.coreCd, 1.4); this.lightCd = 0.7;
+  }
   fight(dt) {
     const g = this.g;
-    const fm = Math.max(0.38, g.D.fire) * (0.72 + 0.28 * Math.min(1, g.D.prog / 60)) * (1 + this.rage * 0.08);
+    let fm = Math.max(0.38, g.D.fire) * (0.72 + 0.28 * Math.min(1, g.D.prog / 60)) * (1 + this.rage * 0.08);
     const lvl = 1 + this.rage * 0.15 + this.tier * 0.2;
+    if (!this.fury && !this.parts.some((p) => p.alive && p.att && p.kind !== 'core')) this.enterFury();
+    // brèches qui crachent du feu : un boss qui en a beaucoup tire déjà assez, la Furie compense surtout ceux qui en ont peu
+    const vents = this.fury ? this.wounds.reduce((n, w) => n + (w.att ? 1 : 0), 0) : 0, boost = this.fury && vents < 9;
+    if (this.fury) {
+      if (boost) fm = Math.max(0.75, fm);
+      // rafales légères entre deux grandes attaques
+      this.lightCd -= dt * fm;
+      if (this.lightCd <= 0 && g.onHalf) {
+        this.lightCd = vents >= 9 ? rand(3.2, 4.2) : vents >= 6 ? rand(1.8, 2.4) : rand(1.0, 1.5);
+        ATT[this.coreLight || 'aimedBurst'](this, g, { x: this.cx(), y: this.cy(), part: this.core }, lvl);
+      }
+    }
     for (const p of this.parts) {
       if (!p.alive || !p.att || p.kind === 'core') continue;
       p.cd -= dt * fm;
@@ -728,7 +750,7 @@ export class Boss {
         this.coreIdx++;
         if (ATT_NAME[a]) g.msg(ATT_NAME[a], this.col.cg, 17, 1.1);
         ATT[a](this, g, { x: this.cx(), y: this.cy(), part: this.core }, lvl + 0.5);
-        this.coreCd = 3.4 - Math.min(1.2, this.rage * 0.1);
+        this.coreCd = (boost ? 2.7 : 3.4) - Math.min(1.2, this.rage * 0.1);
       } else {
         const a = this.coreAtt[Math.min(this.phase, this.coreAtt.length - 2) % this.coreAtt.length];
         if (this.phase >= 2 || this.mini === false && this.t > 4) {
@@ -794,6 +816,10 @@ export class Boss {
     const R = (this.archId === 'worm' ? 60 : 150) * this.sc * (1 + this.beat * 0.1);
     ctx.globalAlpha = 0.35;
     ctx.drawImage(s.c, this.x - R, this.y - R, R * 2, R * 2);
+    if (this.fury && this.state === 'fight') { // noyau en furie : lueur rouge qui bat
+      const r = 78 * this.sc * (1 + 0.25 * Math.sin(this.t * 10));
+      ctx.globalAlpha = 0.5; ctx.drawImage(glow('#ff3a5a', 32).c, this.cx() - r, this.cy() - r, r * 2, r * 2);
+    }
     if (this.coreOpen && this.state === 'fight') {
       const r = 50 * this.sc * (1 + 0.2 * Math.sin(this.t * 8));
       ctx.globalAlpha = 0.6; ctx.drawImage(glow('#ffffff', 32).c, this.cx() - r, this.cy() - r, r * 2, r * 2);
