@@ -821,3 +821,8 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px;
 /* réglage sur deux lignes : titre + aide, puis les choix sur toute la largeur */
 .setting.stack { flex-direction: column; align-items: stretch; gap: 8px; }
 .setting.stack .seg button { flex: 1; padding: 8px 4px; }
+/* hangar : forme évoluée (aperçu) */
+.evo-form { display: flex; align-items: center; gap: 10px; margin: 8px 0; padding: 9px 11px; border-radius: 12px; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 22%, transparent), rgba(255,255,255,.03)); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
+.evo-form > div { flex: 1; }
+.evo-form b { display: block; font-size: 13px; color: #fff; }
+.evo-form small { display: block; font-size: 11px; color: var(--dim); }

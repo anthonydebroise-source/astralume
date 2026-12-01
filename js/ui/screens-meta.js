@@ -22,6 +22,7 @@ import { glow } from '../engine/sprites.js';
 import { fx } from '../engine/particles.js';
 import { iconURL, ICONS, drawShard } from '../game/art.js';
 import { drawHypercar } from '../game/hypercar.js';
+import { hasEvoImage, EVO_IMG_TIER } from '../game/shipimages.js';
 import { shipSkins } from '../game/skins.js';
 import { fmt, TAU, rand, ease, hslHex } from '../engine/math.js';
 import { sfx } from '../audio/sfx.js';
@@ -52,7 +53,10 @@ register('hangar', {
     return h('div', null, topbar('', curBar(['coins', 'crystals', 'gems', 'parts'])), tabs, hangarTab === 'ships' ? h('div', { class: 'hship' }, body) : h('div', { class: 'scroll' }, body));
   },
 });
-let previewSkin = null, previewShip = null, shipSub = 'evo';
+let previewSkin = null, previewShip = null, shipSub = 'evo', previewEvo = null;
+const EVO_IMG_STAR = EVO_IMG_TIER * 2; // ★4
+// texte d'une étoile d'évolution (★4 : forme évoluée pour les vaisseaux qui en ont une)
+const evoPerk = (id, i) => (i === EVO_IMG_STAR - 1 && hasEvoImage(id) ? 'Forme évoluée : nouveau look du vaisseau · +10 % de dégâts' : E.EVO_PERKS[i]);
 function evoPanel(sh) {
   const ev = E.evoLevel(sh.id), ec = E.evoCost(sh.id), have = E.shards(sh.id);
   const p = h('div', { class: 'hs-pane evo', style: `--c:${sh.color}` },
@@ -63,12 +67,18 @@ function evoPanel(sh) {
     const k = Math.min(1, have / ec.sh);
     p.append(h('div', { class: 'evo-bar' }, h('i', { style: `width:${Math.round(k * 100)}%` }), h('span', null, `${fmt(have)} / ${ec.sh} éclats pour ★${ev + 1}`)));
     const b = btn(h('span', { class: 'cont-btn' }, 'Évoluer ', h('img', { src: iconURL('shard_' + sh.id, 48), alt: '' }), h('b', null, String(ec.sh)), ' + ', costEl({ coins: ec.coins })), 'gold wide' + (E.canEvolve(sh.id) ? '' : ' cant'),
-      () => { if (E.evolveShip(sh.id)) { flash(sh.color, 0.5); addShake(0.3); sfx.chestOpen(3); toast('Évolution ★' + E.evoLevel(sh.id) + ' !', E.EVO_PERKS[E.evoLevel(sh.id) - 1], SVG.star || SVG.ship, sh.color); refresh(); } },
+      () => { if (E.evolveShip(sh.id)) { flash(sh.color, 0.5); addShake(0.3); sfx.chestOpen(3); toast('Évolution ★' + E.evoLevel(sh.id) + ' !', evoPerk(sh.id, E.evoLevel(sh.id) - 1), SVG.star || SVG.ship, sh.color); previewEvo = null; refresh(); } },
       { onDeny: () => toast(have < ec.sh ? 'Pas assez d’éclats' : 'Pas assez de pièces', 'Les éclats tombent des boss, des coffres et de la roue.', SVG.lock, '#ff4f6e') });
     p.append(b);
   } else p.append(h('div', { class: 'evo-next center' }, 'Évolution maximale atteinte !'));
   const list = h('div', { class: 'evo-list' });
-  E.EVO_PERKS.forEach((txt, i) => list.append(h('div', { class: i < ev ? 'ok' : i === ev ? 'next' : '' }, h('b', null, '★' + (i + 1)), txt)));
+  E.EVO_PERKS.forEach((txt, i) => list.append(h('div', { class: i < ev ? 'ok' : i === ev ? 'next' : '' }, h('b', null, '★' + (i + 1)), evoPerk(sh.id, i))));
+  // forme évoluée : aperçu avant de l'avoir
+  if (hasEvoImage(sh.id)) {
+    const done = ev >= EVO_IMG_STAR, on = previewEvo === sh.id;
+    p.append(h('div', { class: 'evo-form' }, h('div', null, h('b', null, done ? '✓ Forme évoluée débloquée' : `Forme évoluée à ★${EVO_IMG_STAR}`), h('small', null, done ? 'Ton vaisseau a pris son nouveau look.' : 'Ailes, canons et réacteurs supplémentaires.')),
+      done ? null : btn(on ? 'Retour' : 'Aperçu', 'small' + (on ? ' ghost' : ''), () => { previewEvo = on ? null : sh.id; refresh(); })));
+  }
   p.append(list);
   return p;
 }
@@ -140,7 +150,10 @@ function shipsTab() {
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     setT(cx, cy + Math.sin(t * 2) * 4, 2.35);
     if (!own) ctx.globalAlpha = 0.45;
-    drawHypercar(ctx, sh.id, t, Math.sin(t * 0.9) * 0.25, previewSkin !== null ? { skin: previewSkin } : undefined);
+    const look = previewSkin !== null || previewEvo === sh.id ? {} : undefined;
+    if (previewSkin !== null) look.skin = previewSkin;
+    if (previewEvo === sh.id) look.tier = EVO_IMG_TIER;
+    drawHypercar(ctx, sh.id, t, Math.sin(t * 0.9) * 0.25, look);
     ctx.globalAlpha = 1; baseT();
     if (Math.random() < 0.4) fx.dot(cx + rand(-5, 5), cy + 40, rand(-8, 8), rand(70, 120), 0.35, 7, sh.color);
   });

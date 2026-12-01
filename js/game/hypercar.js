@@ -4,7 +4,7 @@
 import { TAU, rgba, lighten, darken, clamp, hslHex } from '../engine/math.js';
 import { makeCanvas } from '../engine/sprites.js';
 import { sculptShip, SFW, SFH, SOX, SOY } from './shipsculpt.js';
-import { shipImage, skinned, shipMask } from './shipimages.js';
+import { shipImage, skinned, shipMask, EVO_IMG_TIER } from './shipimages.js';
 import { S as SAVE } from '../economy/save.js';
 import { shipSkin } from './skins.js';
 
@@ -471,10 +471,10 @@ export function drawHypercar(c, id, t, bank = 0, o) {
   try { const m = c.getTransform(); px = Math.hypot(m.a, m.b); } catch (_) { /* */ }
   px = clamp(Math.ceil(px * 1.05), 2, 14);
   // vaisseau dessiné (image fournie) : flammes animées du jeu + image + halo des néons + reflet qui passe
-  const SI = shipImage(id);
+  const SI = shipImage(id, look.tier >= EVO_IMG_TIER);
   if (SI) {
     const D = SI.D, im = skinned(SI, look.skin ? S.paint : D.tint || null);
-    engines(c, D.engines ? { ...S, engines: D.engines } : S, t);
+    engines(c, { ...S, engines: D.engines || S.engines, paint: look.skin ? S.paint : D.flame || S.paint }, t);
     c.drawImage(im, D.x, D.y, D.w, D.h);
     if (SI.glow.complete && SI.glow.naturalWidth) {
       c.globalCompositeOperation = 'lighter';
