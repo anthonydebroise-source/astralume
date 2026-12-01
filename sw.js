@@ -1,7 +1,17 @@
 // Service worker : met tout le jeu en cache pour jouer hors ligne
-const VERSION = 'astralume-202612011721';
+const VERSION = 'astralume-202612012251';
 const ASSETS = [
   "./",
+  "assets/bosses/dread-glow.png",
+  "assets/bosses/dread.png",
+  "assets/bosses/eye-glow.png",
+  "assets/bosses/eye.png",
+  "assets/bosses/flower-glow.png",
+  "assets/bosses/flower.png",
+  "assets/bosses/jelly-glow.png",
+  "assets/bosses/jelly.png",
+  "assets/bosses/mantis-glow.png",
+  "assets/bosses/mantis.png",
   "assets/menus/accueil.jpg",
   "assets/menus/couronne.jpg",
   "assets/menus/hangar.jpg",
@@ -86,6 +96,7 @@ const ASSETS = [
   "js/game/bossart3.js",
   "js/game/bossart4.js",
   "js/game/bossatt.js",
+  "js/game/bossimg.js",
   "js/game/combo.js",
   "js/game/customdecor.js",
   "js/game/droneart.js",

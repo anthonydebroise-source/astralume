@@ -829,6 +829,7 @@ export class Game {
     if (e && !e.elite) e.lootMul *= s.lm || (big ? 0.8 : 1);
   }
   startBoss(ev) {
+    prebakeBoss(this, ev.arch, ev.mini); // au cas où il n'était pas prévu dans le niveau (dessin chargé pendant l'alerte)
     this.hud.warn = 3.2;
     sfx.warning();
     music.setIntensity(0.2);

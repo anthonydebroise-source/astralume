@@ -13,6 +13,7 @@ import './bossart2.js';
 import './bossart3.js';
 import { headAngle } from './bossart4.js';
 import { SIG, PLAN, PART_ATT, MOVES, ATT_NAME, LINK } from './bossatt.js';
+import { hasBossImage, preloadBossImage, applyBossImage, bossImageDebris } from './bossimg.js';
 
 const PART_NAMES = { cannon: 'Canon', arm: 'Bras', shell: 'Carapace', pod: 'Couveuse', segment: 'Anneau', core: 'Noyau' };
 const PART_LABEL = { dread: { shell: 'Batterie', arm: 'Lance-missiles', pod: 'Hangar', cannon: 'Tourelle' }, ring: { segment: 'Module', shell: 'Rayon' }, seraph: { shell: 'Grande aile', arm: 'Aile', cannon: 'Auréole' }, hydra: { shell: 'Épaulière', arm: 'Tête', cannon: 'Épine' }, hive: { pod: 'Alvéole', shell: 'Aile', arm: 'Mandibule', cannon: 'Dard' } };
@@ -603,6 +604,7 @@ LINK.ATT = ATT; LINK.mouth = mouth;
 for (const k in MOVES) if (ARCH[k] && !ARCH[k].move) ARCH[k].move = MOVES[k];
 
 export function prebakeBoss(g, arch, mini) {
+  if (hasBossImage(arch)) { preloadBossImage(arch); return; } // boss dessiné : on charge son image dès le début du niveau
   if (!BOSS_ART[arch]) return;
   try { buildBossArt(arch, { c1: g.pal.enemy, c2: g.pal.enemy2, cg: g.pal.eglow, dk: g.pal.edark }, clamp(view.rs * (mini ? 0.7 : 1), 1, 3)); } catch (e) { console.error(e); }
 }
@@ -623,15 +625,19 @@ export class Boss {
     this.coreCd = 3; this.coreIdx = 0; this.coreOpen = false; this.coreNeeds = 0.5;
     this.fury = false; this.lightCd = 1; // Furie : plus aucune partie armée, le noyau prend le relais
     this.A.build(this);
+    // Boss dessiné (image fournie) : les pièces sont replacées sur le dessin
+    this.imgArt = applyBossImage(this);
+    if (this.imgArt) { const D = this.imgArt.D; this.ty = Math.max(this.ty, view.safeT + 96 + (D.core[1] - D.top) * this.imgArt.u * this.sc); } // le haut du dessin reste sous la barre de vie
     // Armes, blessures et grandes attaques propres à ce colosse
     const plan = PLAN[this.archId], pa = PART_ATT[this.archId];
     if (plan) { this.coreAtt = plan.core.slice(); this.coreLight = plan.light; this.woundAtt = plan.wound; this.woundMsg = plan.woundMsg; }
     if (pa) for (const p of this.parts) { const r = pa[p.kind]; if (r && p.att) { p.att = r[0]; p.rate = r[1]; p.cd = rand(0.8, 2.2) + r[1] * 0.3; } }
-    this.AA = BOSS_ART[this.archId] || null;
-    if (this.AA) this.art = buildBossArt(this.archId, this.col, clamp(view.rs * this.sc, 1, 3));
+    this.AA = this.imgArt ? this.imgArt.AA : BOSS_ART[this.archId] || null;
+    if (this.imgArt) this.art = this.imgArt;
+    else if (this.AA) this.art = buildBossArt(this.archId, this.col, clamp(view.rs * this.sc, 1, 3));
     const hs = g.D.hp * (this.mini ? 0.5 : 1) * (1 + this.tier * 0.15) * (g.def.L > 300 ? 1.2 : 1);
     for (const p of this.parts) { p.hp = p.max = p.max * hs; p.boss = this; if (p.rate) p.rate *= 1 - this.tier * 0.07; }
-    if (this.mini) this.parts = this.parts.filter((p, i) => p.kind !== 'arm' || i % 2 === 0 || this.archId === 'worm');
+    if (this.mini && !this.imgArt) this.parts = this.parts.filter((p, i) => p.kind !== 'arm' || i % 2 === 0 || this.archId === 'worm');
     this.core = this.parts.find((p) => p.kind === 'core');
     this.total = this.parts.reduce((a, p) => a + p.max, 0);
     this.dead = false;
@@ -789,6 +795,7 @@ export class Boss {
     flash(this.col.cg, 0.35); hitstop(0.06);
     sfx.partBreak(); haptic('break');
     g.spawnSalvage(p.x, p.y, Math.max(16, p.r), this.col, this.art);
+    if (this.imgArt) { const deb = bossImageDebris(this, p); if (deb) g.debris.push(deb); } // la pièce dessinée tombe en tournoyant
     const w = this.woundAtt || WOUND[p.kind];
     this.wounds.push({ ox: p.ox, oy: p.oy, att: w, cd: 1.2, r: p.r, part: p });
     const mech = !!PART_LABEL[this.archId];
