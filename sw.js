@@ -1,17 +1,27 @@
 // Service worker : met tout le jeu en cache pour jouer hors ligne
-const VERSION = 'astralume-202612012251';
+const VERSION = 'astralume-202612012328';
 const ASSETS = [
   "./",
+  "assets/bosses/crab-glow.png",
+  "assets/bosses/crab.png",
   "assets/bosses/dread-glow.png",
   "assets/bosses/dread.png",
   "assets/bosses/eye-glow.png",
   "assets/bosses/eye.png",
   "assets/bosses/flower-glow.png",
   "assets/bosses/flower.png",
+  "assets/bosses/hive-glow.png",
+  "assets/bosses/hive.png",
+  "assets/bosses/hydra-glow.png",
+  "assets/bosses/hydra.png",
   "assets/bosses/jelly-glow.png",
   "assets/bosses/jelly.png",
   "assets/bosses/mantis-glow.png",
   "assets/bosses/mantis.png",
+  "assets/bosses/seraph-glow.png",
+  "assets/bosses/seraph.png",
+  "assets/bosses/worm-glow.png",
+  "assets/bosses/worm.png",
   "assets/menus/accueil.jpg",
   "assets/menus/couronne.jpg",
   "assets/menus/hangar.jpg",

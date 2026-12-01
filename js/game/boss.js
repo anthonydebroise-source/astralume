@@ -800,7 +800,7 @@ export class Boss {
     this.wounds.push({ ox: p.ox, oy: p.oy, att: w, cd: 1.2, r: p.r, part: p });
     const mech = !!PART_LABEL[this.archId];
     const MM = { dread: { shell: 'Batterie détruite !', arm: 'Lance-missiles détruit !', pod: 'Hangar détruit !', cannon: 'Tourelle détruite !' }, ring: { segment: 'Module détruit !', shell: 'Rayon brisé !' }, seraph: { shell: 'Grande aile arrachée !', arm: 'Aile arrachée !', cannon: 'Auréole brisée !' }, hydra: { shell: 'Épaulière brisée !', arm: 'Tête tranchée !', cannon: 'Épine arrachée !' }, hive: { pod: 'Alvéole crevée !', shell: 'Aile déchirée !', arm: 'Mandibule brisée !', cannon: 'Dard arraché !' } };
-    g.msg((mech && MM[this.archId][p.kind]) || { cannon: 'Canon détruit !', arm: 'Bras arraché !', shell: 'Carapace brisée !', pod: 'Couveuse crevée !', segment: 'Anneau détruit !' }[p.kind] || 'Partie détruite !', this.col.cg, 22);
+    g.msg((p.img && p.img.msg) || (mech && MM[this.archId][p.kind]) || { cannon: 'Canon détruit !', arm: 'Bras arraché !', shell: 'Carapace brisée !', pod: 'Couveuse crevée !', segment: 'Anneau détruit !' }[p.kind] || 'Partie détruite !', this.col.cg, 22);
     if (w && (this.woundMsg || WOUND_MSG[w])) g.later(0.6, () => g.msg(this.woundMsg || (mech ? 'La brèche crache du feu !' : WOUND_MSG[w]), '#ffffff', 15, 1.8));
     if (this.A.onPartLost) this.A.onPartLost(this, p);
     if (p.kind === 'pod') ATT.summon(this, g, { x: p.x, y: p.y });
