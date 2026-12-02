@@ -2,7 +2,7 @@
 //  1) génère les icônes PNG à partir de js/icon.js (via le Chromium de Playwright)
 //  2) régénère la liste des fichiers mis en cache par le service worker (sw.js)
 // Usage : node tools/build.mjs [--no-icons]
-import { readdirSync, statSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, statSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +18,8 @@ function walk(dir, out = []) {
   return out;
 }
 
-if (!process.argv.includes('--no-icons')) {
+// icônes peintes fournies (icons/icon-1024.png) : on ne les écrase pas avec l'ancienne icône dessinée par le code
+if (!process.argv.includes('--no-icons') && !existsSync(join(root, 'icons', 'icon-1024.png'))) {
   const { chromium } = require('playwright');
   const browser = await chromium.launch();
   const page = await browser.newPage();
@@ -38,7 +39,7 @@ const files = ['./', ...walk(root)
   .filter((p) => /^(index\.html|manifest\.webmanifest|css\/|js\/|icons\/|decors\/|assets\/)/.test(p))
   .sort()];
 const sw = readFileSync(join(root, 'sw.js'), 'utf8');
-const version = 'astralume-' + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+const version = 'astralfury-' + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
 const out = sw
   .replace(/const VERSION = '[^']*';/, `const VERSION = '${version}';`)
   .replace(/const ASSETS = \[[\s\S]*?\];/, 'const ASSETS = ' + JSON.stringify(files, null, 2) + ';');

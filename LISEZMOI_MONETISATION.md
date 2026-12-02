@@ -1,4 +1,4 @@
-# Astralume — monétisation, statistiques et passage en app iPhone
+# AstralFury — monétisation, statistiques et passage en app iPhone
 
 Ce guide explique comment le jeu est préparé pour devenir une app iPhone (Capacitor), avec des pubs à récompense et des achats intégrés.
 **Aujourd'hui, tout est simulé** : aucune vraie pub, aucun vrai paiement. Le jeu se joue en entier sans rien payer.
@@ -106,9 +106,9 @@ Il faut un Mac avec Xcode et un compte développeur Apple (99 € par an).
    npm install @capacitor/core @capacitor/cli @capacitor/ios
    ```
    ```bash
-   npx cap init Astralume fr.astralume.jeu --web-dir www
+   npx cap init AstralFury fr.astralfury.jeu --web-dir www
    ```
-   (`fr.astralume.jeu` est l'identifiant de l'app : à choisir une fois pour toutes.)
+   (`fr.astralfury.jeu` est l'identifiant de l'app : à choisir une fois pour toutes.)
 2. Préparer les fichiers du jeu, puis créer le projet iPhone :
    ```bash
    node tools/capacitor-www.mjs

@@ -1,5 +1,5 @@
 /* ==========================================================
-   ASTRALUME — interface néon
+   ASTRALFURY — interface néon
    ========================================================== */
 :root {
   --bg: #06041a;
@@ -711,7 +711,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px;
 .odds-w { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; margin-top: 6px; font-weight: 700; }
 
 /* ==========================================================
-   THÈME « ASTRALUME SOMBRE » — accordé aux décors peints
+   THÈME « ASTRALFURY SOMBRE » — accordé aux décors peints
    verre fumé, cadres métal et or, néons sobres, typographie gravée
    ========================================================== */
 :root {

@@ -21,7 +21,7 @@ export function buildLogo() {
   if (logoC && logoC.px === px) return logoC;
   const W = 390, H = 150;
   const S = new Sculptor(W, H, px, { ox: W / 2, oy: 66, depth: 22, bevel: 0.8, rim: '#ff4fd8', rimK: 0.9, env: ['#8fc0ff', '#2a1030', '#ffffff'], outline: 1.4, ao: 0.5, amb: 0.35 });
-  const word = 'ASTRALUME';
+  const word = 'ASTRALFURY', w1 = 'ASTRAL', w2 = 'FURY';
   const fs = 78;
   S.a.font = `italic 900 ${fs}px ${FONT}`;
   const tw = S.a.measureText(word).width, k = Math.min(1, 352 / tw), wa = S.a.measureText('A').width;
@@ -29,7 +29,11 @@ export function buildLogo() {
   const Y = 26;
   const mat = (g, m) => { const v = { chrome: '255,45,255', gloss: '217,35,30', gold: '230,27,255' }[m]; g.fillStyle = g.strokeStyle = `rgb(${v})`; };
   // 1. bordure colorée (laque)
-  txt(S.a, (g) => { const gr = g.createLinearGradient(0, Y - fs * 0.8, 0, Y + 6); gr.addColorStop(0, '#ff6ae6'); gr.addColorStop(0.5, '#9b3cff'); gr.addColorStop(1, '#3a1aa8'); g.strokeStyle = gr; g.lineWidth = 15; g.strokeText(word, 0, Y); });
+  txt(S.a, (g) => {
+    const tw0 = g.measureText(word).width, x1 = -tw0 / 2, x2 = x1 + g.measureText(w1).width; g.textAlign = 'left'; g.lineWidth = 15;
+    let gr = g.createLinearGradient(0, Y - fs * 0.8, 0, Y + 6); gr.addColorStop(0, '#6ad8ff'); gr.addColorStop(0.5, '#6a3cff'); gr.addColorStop(1, '#2a1aa8'); g.strokeStyle = gr; g.strokeText(w1, x1, Y);
+    gr = g.createLinearGradient(0, Y - fs * 0.8, 0, Y + 6); gr.addColorStop(0, '#ffd04a'); gr.addColorStop(0.5, '#ff3a2a'); gr.addColorStop(1, '#8a0a2a'); g.strokeStyle = gr; g.strokeText(w2, x2, Y);
+  });
   txt(S.hg, (g) => { g.strokeStyle = S.hv(0.22); g.lineWidth = 15; g.strokeText(word, 0, Y); });
   txt(S.m, (g) => { mat(g, 'gloss'); g.lineWidth = 15; g.strokeText(word, 0, Y); });
   txt(S.x, (g) => { g.strokeStyle = 'rgb(0,40,0)'; g.lineWidth = 15; g.strokeText(word, 0, Y); });
@@ -38,11 +42,24 @@ export function buildLogo() {
   txt(S.hg, (g) => { g.strokeStyle = S.hv(0.5); g.lineWidth = 6; g.strokeText(word, 0, Y); });
   txt(S.m, (g) => { mat(g, 'chrome'); g.lineWidth = 6; g.strokeText(word, 0, Y); });
   // 3. face : dégradé « coucher de soleil chromé »
-  txt(S.a, (g) => { const gr = g.createLinearGradient(0, Y - fs * 0.74, 0, Y); gr.addColorStop(0, '#dff4ff'); gr.addColorStop(0.42, '#7fd0ff'); gr.addColorStop(0.5, '#ffffff'); gr.addColorStop(0.53, '#4a2a7a'); gr.addColorStop(0.75, '#ff4fa8'); gr.addColorStop(1, '#ffd27a'); g.fillStyle = gr; g.fillText(word, 0, Y); });
+  // « ASTRAL » en chrome bleu, « FURY » en dégradé de feu
+  txt(S.a, (g) => {
+    const tw0 = g.measureText(word).width, x1 = -tw0 / 2, x2 = x1 + g.measureText(w1).width; g.textAlign = 'left';
+    let gr = g.createLinearGradient(0, Y - fs * 0.74, 0, Y); gr.addColorStop(0, '#dff4ff'); gr.addColorStop(0.42, '#7fd0ff'); gr.addColorStop(0.5, '#ffffff'); gr.addColorStop(0.53, '#3a2a8a'); gr.addColorStop(0.78, '#6a7dff'); gr.addColorStop(1, '#bfe8ff'); g.fillStyle = gr; g.fillText(w1, x1, Y);
+    gr = g.createLinearGradient(0, Y - fs * 0.74, 0, Y); gr.addColorStop(0, '#ffe680'); gr.addColorStop(0.42, '#ff9a10'); gr.addColorStop(0.5, '#fff2c0'); gr.addColorStop(0.53, '#8a1004'); gr.addColorStop(0.75, '#ff2a10'); gr.addColorStop(1, '#ffa020'); g.fillStyle = gr; g.fillText(w2, x2, Y);
+  });
   txt(S.hg, (g) => { g.fillStyle = S.hv(0.62); g.fillText(word, 0, Y); });
   txt(S.m, (g) => { mat(g, 'gloss'); g.fillText(word, 0, Y); });
   // liseré néon externe
-  txt(S.e, (g) => { g.strokeStyle = 'rgba(120,230,255,0.9)'; g.lineWidth = 17; g.strokeText(word, 0, Y); g.globalCompositeOperation = 'destination-out'; g.lineWidth = 14.5; g.strokeText(word, 0, Y); });
+  txt(S.e, (g) => {
+    const tw0 = g.measureText(word).width, x1 = -tw0 / 2, x2 = x1 + g.measureText(w1).width; g.textAlign = 'left';
+    g.lineWidth = 17; g.strokeStyle = 'rgba(120,230,255,0.9)'; g.strokeText(w1, x1, Y); g.strokeStyle = 'rgba(255,140,40,0.95)'; g.strokeText(w2, x2, Y);
+    g.globalCompositeOperation = 'destination-out'; g.lineWidth = 14.5; g.strokeText(word, 0 - tw0 / 2, Y);
+    // « FURY » brûle : lueur de feu émise par les lettres
+    g.globalCompositeOperation = 'source-over';
+    const gr = g.createLinearGradient(0, Y - fs * 0.74, 0, Y); gr.addColorStop(0, 'rgba(255,220,90,0.55)'); gr.addColorStop(0.5, 'rgba(255,110,20,0.7)'); gr.addColorStop(1, 'rgba(255,40,30,0.75)');
+    g.fillStyle = gr; g.fillText(w2, x2, Y);
+  });
   // bandeau « RALLUMEZ LES ÉTOILES »
   const bw = 236, by = 44, bh = 22;
   const band = (g) => { g.moveTo(-bw / 2 + 10, by); g.lineTo(bw / 2 + 4, by); g.lineTo(bw / 2 - 6, by + bh); g.lineTo(-bw / 2 - 4, by + bh); g.closePath(); };

@@ -531,6 +531,6 @@ register('settings', {
       h('div', { class: 'subtitle' }, 'Progression'),
       h('div', { class: 'panel' }, h('p', { class: 'small' }, 'Votre progression est sauvegardée automatiquement sur cet appareil.'),
         btn('Réinitialiser la partie', 'ghost small', () => confirmBox('Tout effacer ?', 'Toute votre progression sera définitivement perdue.', 'Effacer', () => confirmBox('Vraiment ?', 'Dernière confirmation.', 'Oui, effacer', () => resetSave())))),
-      h('p', { class: 'muted small center', style: 'margin-top:16px' }, 'Astralume — jeu original. Aucune pub imposée : les pubs et les achats sont facultatifs.')));
+      h('p', { class: 'muted small center', style: 'margin-top:16px' }, 'AstralFury — jeu original. Aucune pub imposée : les pubs et les achats sont facultatifs.')));
   },
 });

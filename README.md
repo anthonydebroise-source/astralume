@@ -1,4 +1,4 @@
-# ASTRALUME
+# ASTRALFURY
 
 Shoot 'em up vertical néon, original, jouable au doigt sur iPhone.
 La Nuée, une faune bioluminescente, dévore la lumière des étoiles : vous êtes l'Allumeur d'étoiles chargé de les rallumer, monde après monde.
@@ -35,7 +35,7 @@ Autres hébergeurs gratuits possibles : Netlify, Cloudflare Pages, Vercel (gliss
 1. Ouvrez l'adresse du jeu dans **Safari** (pas dans une autre application).
 2. Touchez le bouton **Partager** (le carré avec une flèche vers le haut).
 3. Choisissez **Sur l'écran d'accueil** (« Ajouter à l'écran d'accueil »), puis **Ajouter**.
-4. Lancez Astralume depuis son icône : il s'ouvre en plein écran, en mode portrait, et fonctionne ensuite **hors ligne**.
+4. Lancez AstralFury depuis son icône : il s'ouvre en plein écran, en mode portrait, et fonctionne ensuite **hors ligne**.
 
 Conseils :
 - Si le son est muet, vérifiez le bouton silencieux de l'iPhone et les réglages du jeu.

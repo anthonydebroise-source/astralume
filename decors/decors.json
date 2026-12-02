@@ -1,14 +1,16 @@
 {
   "themes": {
-    "nebula":  { "image": "nebula.jpg",  "teinte": 0.12 },
-    "coral":   { "image": "coral.jpg",   "teinte": 0.26 },
-    "amber":   { "image": "amber.jpg",   "teinte": 0.12 },
-    "swamp":   { "image": "swamp.jpg",   "teinte": 0.2 },
-    "glacier": { "image": "glacier.jpg", "teinte": 0.36, "vignette": 0.7 },
-    "reef":    { "image": "reef.jpg",    "teinte": 0.12 },
-    "volcano": { "image": "volcano.jpg", "teinte": 0.12 },
-    "hive":    { "image": "hive.jpg",    "teinte": 0.2 },
-    "spores":  { "image": "spores.jpg",  "teinte": 0.14 },
-    "heart":   { "image": "heart.jpg",   "teinte": 0.08 }
+    "nebula":  {"image": "nebula.jpg", "teinte": 0.12},
+    "coral":   {"image": "coral.jpg", "teinte": 0.26},
+    "amber":   {"image": "amber.jpg", "teinte": 0.12},
+    "swamp":   {"image": "swamp.jpg", "teinte": 0.2},
+    "glacier": {"image": "glacier.jpg", "teinte": 0.36, "vignette": 0.7},
+    "reef":    {"image": "reef.jpg", "teinte": 0.12},
+    "volcano": {"image": "volcano.jpg", "teinte": 0.12},
+    "hive":    {"image": "hive.jpg", "teinte": 0.2},
+    "spores":  {"image": "spores.jpg", "teinte": 0.14},
+    "heart":   {"image": "heart.jpg", "teinte": 0.08},
+    "dunes":   {"image": "dunes.jpg", "teinte": 0.16},
+    "quantum": {"image": "quantum.jpg", "teinte": 0.18}
   }
 }

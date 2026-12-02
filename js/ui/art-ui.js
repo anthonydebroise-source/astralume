@@ -11,7 +11,7 @@ export function drawLogo(r, t) {
   const size = Math.min(52, r.w / 7.6);
   ctx.font = `800 ${size}px ${FONT}`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const word = 'ASTRALUME';
+  const word = 'ASTRALFURY';
   const total = ctx.measureText(word).width + 6 * (word.length - 1);
   let x = cx - total / 2;
   const pts = [];

@@ -22,8 +22,8 @@ const pad = (n) => String(Math.max(0, Math.round(n))).padStart(8, '0');
 export async function shareDaily(d) {
   const name = (S.pseudo || 'Pilote').replace(/[.#]/g, '');
   const url = lienPartage('daily=' + d.day + '.' + d.score + '.' + encodeURIComponent(name));
-  const text = `Défi du jour Astralume : ${pad(d.score)} points ! Même secteur pour tout le monde… bats-moi !`;
-  const r = await partager({ title: 'Astralume — Défi du jour', text, url });
+  const text = `Défi du jour AstralFury : ${pad(d.score)} points ! Même secteur pour tout le monde… bats-moi !`;
+  const r = await partager({ title: 'AstralFury — Défi du jour', text, url });
   if (r !== 'indisponible') return;
   if (await copier(text + ' ' + url)) { toast('Lien copié !', 'Colle-le dans un message à tes amis.'); return; }
   const ta = h('textarea', { class: 'code-box', readonly: true, rows: 4 }); ta.value = url;
@@ -33,9 +33,9 @@ export async function shareDuel(codeP, score) {
   const code = await codeP;
   if (!code) return;
   const url = duelLink(code);
-  const text = `J’ai fait ${pad(score)} points sur Astralume. Bats mon fantôme !`;
+  const text = `J’ai fait ${pad(score)} points sur AstralFury. Bats mon fantôme !`;
   S.duel.sent = (S.duel.sent || 0) + 1; saveSoon();
-  const r = await partager({ title: 'Astralume — Duel fantôme', text, url });
+  const r = await partager({ title: 'AstralFury — Duel fantôme', text, url });
   if (r !== 'indisponible') return;
   if (await copier(url)) { toast('Lien copié !', 'Colle-le dans un message à ton ami.'); return; }
   const ta = h('textarea', { class: 'code-box', readonly: true, rows: 4 }); ta.value = url;
