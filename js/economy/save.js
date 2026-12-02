@@ -42,11 +42,78 @@ export function capacitorStorage() {
     remove(k) { mem.delete(k); const pr = P(); if (pr) pr.remove({ key: k }).catch(() => {}); },
   };
 }
+// ---------- Compte Claude (page publiée sur claude.ai) ----------
+// Le stockage du navigateur d'une page publiée peut être vidé (selon l'appareil, d'une mise à jour à l'autre).
+// Ici, la sauvegarde est AUSSI gardée sur le serveur, dans l'espace privé du joueur : data/users/<son id>/<clé>.
+// Personne d'autre ne peut la lire, pas même le propriétaire de la page. Elle survit aux mises à jour.
+// Le jeu lit et écrit toujours en mémoire (synchrone) ; l'envoi au serveur se fait en arrière-plan, regroupé.
+const savedAtOf = (raw) => { try { const o = JSON.parse(raw); return (o && (o.savedAt || 0)) || 0; } catch (e) { return -1; } };
+const progressOf = (raw) => { try { const o = JSON.parse(raw); return (o.maxLevel || 0) * 1e6 + ((o.stats && o.stats.stars) || 0); } catch (e) { return -1; } };
+// la copie la plus récente gagne (à défaut de date : la plus avancée)
+function newest(a, b) {
+  if (a == null) return b; if (b == null) return a;
+  const ta = savedAtOf(a), tb = savedAtOf(b);
+  if (ta > 0 || tb > 0) return tb > ta ? b : a;
+  return progressOf(b) > progressOf(a) ? b : a;
+}
+function withTimeout(p, ms) { return Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]); }
+export function cloudStorage() {
+  const mem = new Map(), dirty = new Map(), busy = new Set();
+  let col = null, off = false, pause = 0, timer = 0;
+  const docId = (k) => k.replace(/[^A-Za-z0-9_.~:@+-]/g, '_');
+  async function push(k) { // un seul envoi à la fois par document ; on envoie toujours la dernière valeur
+    if (!col || off || busy.has(k) || !dirty.has(k)) return;
+    const v = dirty.get(k); dirty.delete(k); busy.add(k);
+    try { if (v === null) await col.doc(docId(k)).delete(); else await col.doc(docId(k)).set({ v, at: Date.now() }); cloudInfo.ok = true; cloudInfo.last = Date.now(); }
+    catch (e) {
+      const c = e && e.code;
+      if (c === 'invalid_argument' || c === 'not_granted' || c === 'revoked' || c === 'capability_disabled' || c === 'capability_removed' || c === 'quota_exceeded') { off = true; cloudInfo.ok = false; console.warn('Sauvegarde du compte indisponible :', c); }
+      else { if (!dirty.has(k)) dirty.set(k, v); pause = Date.now() + (c === 'resource_exhausted' ? 15000 : 4000 + Math.random() * 2000); }
+    }
+    busy.delete(k);
+    if (dirty.has(k)) schedule(2000);
+  }
+  function flush() { timer = 0; if (Date.now() < pause) { schedule(pause - Date.now()); return; } for (const k of [...dirty.keys()]) push(k); }
+  function schedule(ms = 2500) { if (!timer) timer = setTimeout(flush, ms); }
+  return {
+    name: 'compte Claude',
+    async init() {
+      // copie locale d'abord (au cas où le serveur ne répond pas)
+      try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('astralume.')) mem.set(k, localStorage.getItem(k)); } } catch (e) { /* stockage local bloqué */ }
+      const C = typeof window !== 'undefined' && window.claude && typeof window.claude.use === 'function' ? window.claude : null;
+      if (!C) throw new Error('hors de claude.ai');
+      const [db, user] = await withTimeout(Promise.all([C.use('db'), C.use('user')]), 8000) || [];
+      const uid = user ? await withTimeout(user.id(), 4000) : null;
+      if (!db || !uid) throw new Error('stockage du compte non accordé');
+      col = db.collection('data/users/' + uid);
+      const snap = await withTimeout(col.get(), 8000);
+      if (!snap) throw new Error('serveur injoignable');
+      const remote = new Map();
+      for (const d of snap.docs) { const b = d.data(); if (b && typeof b.v === 'string') remote.set(d.id, b.v); }
+      // fusion : la sauvegarde la plus récente gagne ; les petites données du serveur complètent la copie locale
+      for (const k of new Set([...mem.keys(), ...[...remote.keys()]])) {
+        const id = docId(k), r = remote.get(id), l = mem.get(k);
+        const best = k === KEY || k === BACKUP ? newest(l, r) : l != null ? l : r;
+        if (best != null) { mem.set(k, best); try { localStorage.setItem(k, best); } catch (e) { /* ignoré */ } }
+        if (best != null && best !== r) dirty.set(k, best); // le serveur n'a pas la dernière version : on l'envoie
+      }
+      cloudInfo.ok = true; cloudInfo.found = remote.has(docId(KEY));
+      if (dirty.size) schedule(1500);
+      surPause(() => { if (timer) { clearTimeout(timer); timer = 0; } flush(); }); // arrière-plan : envoi immédiat
+    },
+    get(k) { return mem.has(k) ? mem.get(k) : null; },
+    set(k, v) { mem.set(k, v); try { localStorage.setItem(k, v); } catch (e) { /* ignoré */ } if (!off) { dirty.set(k, v); schedule(); } return true; },
+    remove(k) { mem.delete(k); try { localStorage.removeItem(k); } catch (e) { /* ignoré */ } if (!off) { dirty.set(k, null); schedule(); } },
+  };
+}
+export const cloudInfo = { ok: false, found: false, last: 0 };
+
 // ▼▼▼ LA LIGNE À CHANGER pour passer à l'app : « let STORE = NATIVE ? capacitorStorage() : webStorage; » ▼▼▼
-let STORE = webStorage; void NATIVE;
+// Sur claude.ai : sauvegarde sur le compte du joueur (repli automatique sur le navigateur ailleurs).
+let STORE = NATIVE ? webStorage : cloudStorage();
 // ▲▲▲
 export async function initStorage() {
-  try { await STORE.init(); } catch (e) { console.warn('Stockage natif indisponible, repli sur le navigateur', e); STORE = webStorage; }
+  try { await STORE.init(); } catch (e) { if (STORE !== webStorage) console.info('Sauvegarde sur cet appareil :', e.message); STORE = webStorage; }
 }
 export const storageName = () => STORE.name;
 
@@ -176,6 +243,7 @@ let pending = 0, lastBackup = 0;
 function writeBackup() { lastBackup = Date.now(); STORE.set(BACKUP, JSON.stringify(S)); }
 export function save() {
   if (pending) { clearTimeout(pending); pending = 0; }
+  S.savedAt = Date.now(); // sert à garder la copie la plus récente (appareil / compte)
   const txt = JSON.stringify(S);
   STORE.set(KEY, txt);
   if (Date.now() - lastBackup > 120000) writeBackup(); // copie de secours rafraîchie toutes les 2 minutes au plus

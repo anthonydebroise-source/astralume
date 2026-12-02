@@ -3,7 +3,8 @@ import { h, btn, iconBtn, register, go, back, refresh, widget, modal, curBar, cu
 import { SVG } from './icons.js';
 import { drawChest, drawWheel } from './art-ui.js';
 import { drawWheelLux } from './treasure-art.js';
-import { S, saveSoon, resetSave } from '../economy/save.js';
+import { S, saveSoon, resetSave, save, storageName, exportSave, importSave } from '../economy/save.js';
+import { copier } from '../platform.js';
 import { SHIPS, SHIP_BY_ID, DRONES, DRONE_BY_ID, UPGRADES, RARITY, BOOSTS, CUR } from '../economy/data.js';
 import * as E from '../economy/economy.js';
 import { CHESTS, PITY, pityLeft, openChest, WHEEL, wheelCost, spinWheel, refreshWheel } from '../economy/gacha.js';
@@ -529,7 +530,21 @@ register('settings', {
       h('div', { class: 'panel' }, h('p', { class: 'small', style: 'margin-top:0' }, isVip() ? '👑 Pass VIP actif : les récompenses des pubs sont immédiates.' : 'Les achats sont facultatifs : tout le jeu se joue sans payer.' + (CONFIG.iap.real ? '' : ' (mode test : achats simulés)')),
         h('div', { class: 'row', style: 'gap:8px' }, btn('Offres', 'small', () => go('offers')), btn('Restaurer mes achats', 'ghost small', async () => { const r = await restaurerAchats(); toast('Restauration', r.rendus.length ? `${r.rendus.length} achat(s) restauré(s).` : 'Aucun achat à restaurer sur ce compte.', SVG.star, '#38f2ff'); refresh(); }))),
       h('div', { class: 'subtitle' }, 'Progression'),
-      h('div', { class: 'panel' }, h('p', { class: 'small' }, 'Votre progression est sauvegardée automatiquement sur cet appareil.'),
+      h('div', { class: 'panel' }, h('p', { class: 'small' }, storageName() === 'compte Claude' ? '✓ Ta progression est sauvegardée sur ton compte Claude : elle est conservée d’une mise à jour à l’autre, et sur tes autres appareils.' : 'Ta progression est sauvegardée automatiquement sur cet appareil.'),
+        h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap;margin-bottom:8px' },
+          btn('Copier mon code de sauvegarde', 'small', async () => {
+            save(); const code = exportSave();
+            if (await copier(code)) { toast('Code copié', 'Garde-le dans tes notes : il permet de retrouver ta progression.', SVG.star, '#38f2ff'); return; }
+            const ta = h('textarea', { class: 'code-box', readonly: true, rows: 5 }); ta.value = code;
+            modal([h('h2', { class: 'gold-t' }, 'Code de sauvegarde'), h('p', { class: 'center muted small' }, 'Copie ce code et garde-le en lieu sûr :'), ta]);
+            setTimeout(() => { ta.focus(); ta.select(); }, 50);
+          }),
+          btn('Restaurer depuis un code', 'ghost small', () => {
+            const ta = h('textarea', { class: 'code-box', rows: 5, placeholder: 'Colle ton code de sauvegarde ici' });
+            let m;
+            m = modal([h('h2', { class: 'gold-t' }, 'Restaurer'), h('p', { class: 'center muted small' }, 'Attention : la progression actuelle sera remplacée.'), ta,
+              btn('Restaurer', 'gold wide', () => { if (importSave(ta.value)) { save(); m.close(); toast('Progression restaurée', 'Redémarrage du jeu…', SVG.star, '#ffd23f'); setTimeout(() => location.reload(), 900); } else toast('Code invalide', 'Vérifie que tu as collé le code en entier.', SVG.lock, '#ff4f6e'); })]);
+          })),
         btn('Réinitialiser la partie', 'ghost small', () => confirmBox('Tout effacer ?', 'Toute votre progression sera définitivement perdue.', 'Effacer', () => confirmBox('Vraiment ?', 'Dernière confirmation.', 'Oui, effacer', () => resetSave())))),
       h('p', { class: 'muted small center', style: 'margin-top:16px' }, 'AstralFury — jeu original. Aucune pub imposée : les pubs et les achats sont facultatifs.')));
   },

@@ -43,6 +43,10 @@ export const ALIEN_IMG = {
       { poly: M([[92, 102], [180, 98], [300, 178], [398, 300], [428, 400], [424, 470], [392, 492], [300, 482], [200, 472], [138, 432], [150, 380], [228, 352]], 512), pivot: [604, 445], side: 1 },
     ],
   },
+  // Glouton : boule gloutonne dans son armure, gueule grande ouverte (il gobe tes pièces) ; mâchoire qui claque
+  glouton: { src: 'assets/aliens/glouton.png', glow: 'assets/aliens/glouton-glow.png', c: [512, 512], span: [147, 876], w: 2.7, tint: true, chomp: true },
+  // Tournoyeur : shuriken à 5 lames et œil central ; il tourne sur lui-même (rotation donnée par le jeu)
+  tournoyeur: { src: 'assets/aliens/tournoyeur.png', glow: 'assets/aliens/tournoyeur-glow.png', c: [512, 512], span: [96, 960], w: 3.2, tint: true },
   // Fouisseur : boule blindée à griffes qui sort de son trou (au sol)
   fouisseur: { src: 'assets/aliens/fouisseur.png', glow: 'assets/aliens/fouisseur-glow.png', c: [512, 512], span: [78, 944], w: 2.6, tint: true, burrow: true, wobble: 0.08 },
 };
@@ -132,7 +136,8 @@ export function drawAlienImage(e, g) {
     c.strokeStyle = rgba(e.cg, 0.45); c.lineWidth = 1.5; c.beginPath(); c.ellipse(0, 3, e.r * 1.22, e.r * 1.02, 0, 0, TAU); c.stroke();
   }
   const br = D.pulse ? 1 + 0.04 * Math.sin(t * 5 + e.seed) : 1;
-  setRTS(e.x, e.y, rot, u * pop * br, u * pop * br);
+  const ch = D.chomp ? Math.pow(Math.abs(Math.sin(t * 4 + e.seed)), 6) * 0.08 : 0; // « gloups »
+  setRTS(e.x, e.y, rot, u * pop * br * (1 + ch), u * pop * br * (1 - ch));
   c.globalAlpha = e.alpha;
   // ailes derrière le corps, qui battent vite autour de leur attache
   for (const W of A.wings) {
