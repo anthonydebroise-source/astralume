@@ -21,6 +21,28 @@ export const ALIEN_IMG = {
       { poly: [[906, 92], [880, 150], [800, 250], [890, 338], [896, 356], [860, 382], [760, 420], [622, 446], [598, 420], [578, 398], [592, 360], [650, 290], [760, 190], [852, 118]], pivot: [592, 398], side: 1 },
     ],
   },
+  // Tourelle-bulbe : tourne pour viser le joueur (canon dessiné vers le bas), posée sur un socle
+  tourelle: { src: 'assets/aliens/tourelle.png', glow: 'assets/aliens/tourelle-glow.png', c: [512, 470], span: [163, 861], w: 2.6, tint: true, aim: true, socket: true },
+  // Globule : l'œil hérissé de pointes, l'alien de base
+  globule: { src: 'assets/aliens/globule.png', glow: 'assets/aliens/globule-glow.png', c: [512, 482], span: [31, 993], w: 3.1, tint: true, pulse: true },
+  // Scindeur : deux carapaces qui s'écartent et se referment (il se divise en mourant)
+  scindeur: {
+    src: 'assets/aliens/scindeur.png', glow: 'assets/aliens/scindeur-glow.png', c: [512, 512], span: [68, 955], w: 2.4, tint: true,
+    wings: [
+      { poly: [[80, 330], [150, 170], [260, 95], [402, 78], [398, 180], [330, 282], [290, 380], [276, 500], [290, 640], [330, 762], [402, 882], [384, 962], [250, 902], [130, 772], [75, 602], [66, 452]], slide: 9, side: -1, sp: 3 },
+      { poly: M([[80, 330], [150, 170], [260, 95], [402, 78], [398, 180], [330, 282], [290, 380], [276, 500], [290, 640], [330, 762], [402, 882], [384, 962], [250, 902], [130, 772], [75, 602], [66, 452]], 512), slide: 9, side: 1, sp: 3 },
+    ],
+  },
+  // Dardeur : flèche blindée qui s'oriente dans le sens de son piqué
+  dardeur: { src: 'assets/aliens/dardeur.png', glow: 'assets/aliens/dardeur-glow.png', c: [512, 505], span: [113, 909], w: 3.3, tint: true },
+  // Pollinisateur : abeille qui soigne, 4 ailes qui battent
+  pollen: {
+    src: 'assets/aliens/pollen.png', glow: 'assets/aliens/pollen-glow.png', c: [512, 500], span: [91, 938], w: 4.2, tint: true,
+    wings: [
+      { poly: [[92, 102], [180, 98], [300, 178], [398, 300], [428, 400], [424, 470], [392, 492], [300, 482], [200, 472], [138, 432], [150, 380], [228, 352]], pivot: [420, 445], side: -1 },
+      { poly: M([[92, 102], [180, 98], [300, 178], [398, 300], [428, 400], [424, 470], [392, 492], [300, 482], [200, 472], [138, 432], [150, 380], [228, 352]], 512), pivot: [604, 445], side: 1 },
+    ],
+  },
   // Fouisseur : boule blindée à griffes qui sort de son trou (au sol)
   fouisseur: { src: 'assets/aliens/fouisseur.png', glow: 'assets/aliens/fouisseur-glow.png', c: [512, 512], span: [78, 944], w: 2.6, tint: true, burrow: true, wobble: 0.08 },
 };
@@ -91,7 +113,7 @@ export function drawAlienImage(e, g) {
   const t = e.t, u = Wu / pxW;                                        // unités par pixel de la toile réduite
   const sk = A.k * A.out;                                             // pixels réduits par pixel du dessin (1024)
   const ox = D.c[0] * sk, oy = D.c[1] * sk;                           // centre de l'alien dans la toile réduite
-  let rot = (e.face || 0) + (D.spin ? t * D.spin : 0) + (D.wobble ? Math.sin(t * 2.3 + e.seed) * D.wobble : 0);
+  let rot = (D.aim ? (e.data.aim ?? Math.PI / 2) - Math.PI / 2 : e.face || 0) + (D.spin ? t * D.spin : 0) + (D.wobble ? Math.sin(t * 2.3 + e.seed) * D.wobble : 0);
   const c = ctx;
   // Fouisseur : le trou, puis l'alien qui en sort
   let pop = 1;
@@ -104,11 +126,17 @@ export function drawAlienImage(e, g) {
     c.strokeStyle = rgba(e.cg, 0.6); c.lineWidth = 2; c.stroke();
     if (pop <= 0.02) return true;
   }
+  if (D.socket) {
+    setRTS(e.x, e.y, 0, e.scale, e.scale);
+    c.globalAlpha = e.alpha; c.fillStyle = 'rgba(0,0,0,0.5)'; c.beginPath(); c.ellipse(0, 4, e.r * 1.3, e.r * 1.1, 0, 0, TAU); c.fill();
+    c.strokeStyle = rgba(e.cg, 0.45); c.lineWidth = 1.5; c.beginPath(); c.ellipse(0, 3, e.r * 1.22, e.r * 1.02, 0, 0, TAU); c.stroke();
+  }
   const br = D.pulse ? 1 + 0.04 * Math.sin(t * 5 + e.seed) : 1;
   setRTS(e.x, e.y, rot, u * pop * br, u * pop * br);
   c.globalAlpha = e.alpha;
   // ailes derrière le corps, qui battent vite autour de leur attache
   for (const W of A.wings) {
+    if (W.w.slide) { const dx = W.w.side * W.w.slide * sk * (0.5 + 0.5 * Math.sin(t * (W.w.sp || 3) + e.seed)); c.drawImage(W.c, -ox + dx, -oy); continue; }
     const px = W.w.pivot[0] * sk - ox, py = W.w.pivot[1] * sk - oy;
     const a = W.w.side * (0.1 + 0.13 * Math.sin(t * 38 + e.seed * 3));
     c.save(); c.translate(px, py); c.rotate(a); c.translate(-px, -py); c.drawImage(W.c, -ox, -oy); c.restore();
