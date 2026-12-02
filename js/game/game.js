@@ -34,13 +34,25 @@ import { drawAlienSculpt, hasAlienArt } from './alienart.js';
 import { drawAlienImage, hasAlienImage, preloadAlienImages } from './alienimg.js';
 
 // ---------- Sprites de projectiles ----------
+// r : rayon de référence ; hr : demi-largeur MORTELLE, calée sur la partie pleine du dessin (le halo ne tue pas) ;
+// hl : demi-longueur des tirs allongés (aiguilles, éclairs…) — leur zone mortelle suit leur forme ; wide : allongé en travers (lames)
 const BK = {
-  orb: { r: 4.5 }, big: { r: 8 }, needle: { r: 3, orient: 1 }, petal: { r: 4, orient: 1 }, shard: { r: 3.4, orient: 1 }, drop: { r: 4, orient: 1, grav: 150 },
-  emis: { r: 5, orient: 1 },
+  orb: { r: 4.5, hr: 4.4 }, big: { r: 8, hr: 7.2 }, needle: { r: 3, orient: 1, hr: 2.2, hl: 6 }, petal: { r: 4, orient: 1, hr: 3.8, hl: 5 }, shard: { r: 3.4, orient: 1, hr: 2.6, hl: 6 }, drop: { r: 4, orient: 1, grav: 150, hr: 3.4, hl: 4 },
+  emis: { r: 5, orient: 1, hr: 3.4, hl: 7 },
   // signatures de colosses
-  bubble: { r: 9 }, bell: { r: 7 }, seed: { r: 5.5 }, blade: { r: 6, orient: 1 }, spark: { r: 3.6, orient: 1 },
-  fire: { r: 6 }, rock: { r: 8, grav: 260 }, claw: { r: 12, orient: 1 }, pulse: { r: 6 },
+  bubble: { r: 9, hr: 8 }, bell: { r: 7, hr: 6.2 }, seed: { r: 5.5, hr: 5 }, blade: { r: 6, orient: 1, hr: 3.2, hl: 9, wide: 1 }, spark: { r: 3.6, orient: 1, hr: 2.4, hl: 8 },
+  fire: { r: 6, hr: 5.4 }, rock: { r: 8, grav: 260, hr: 7.8 }, claw: { r: 12, orient: 1, hr: 10.5 }, pulse: { r: 6, hr: 5.4 },
 };
+const HIT_R = 5; // rayon du vaisseau face aux tirs : celui de l'anneau rouge du point d'impact (5,2)
+// distance² entre le vaisseau et la zone pleine d'un tir (cercle, ou segment pour les tirs allongés)
+function ebDist2(b, px, py) {
+  const K = b.K, dx = px - b.x, dy = py - b.y;
+  if (!K || !K.hl) return dx * dx + dy * dy;
+  const a = Math.atan2(b.vy, b.vx); let ux = Math.cos(a), uy = Math.sin(a);
+  if (K.wide) { const t = ux; ux = -uy; uy = t; }
+  const al = clamp(dx * ux + dy * uy, -K.hl, K.hl), ex = dx - ux * al, ey = dy - uy * al;
+  return ex * ex + ey * ey;
+}
 // Projectile ennemi « danger » : halo coloré, anneau sombre, cœur blanc (jamais confondu avec une pièce)
 function dangerOrb(color, r) {
   const R = r * 2.4;
@@ -295,7 +307,7 @@ export class Game {
     const K = BK[kind] || BK.orb;
     const color = (o && o.color) || (kind === 'needle' || kind === 'shard' ? this.pal.bullet2 : this.pal.bullet);
     const m = this.D.bspd * (this.perks && this.perks.slow ? 1 - 0.12 * this.perks.slow : 1);
-    const b = { x, y, vx: vx * m, vy: vy * m, kind, r: K.r, grav: K.grav || 0, t: 0, dead: false, orient: K.orient, spr: ebSprite(kind, color), color };
+    const b = { x, y, vx: vx * m, vy: vy * m, kind, K, r: K.r, grav: K.grav || 0, t: 0, dead: false, orient: K.orient, spr: ebSprite(kind, color), color };
     this.ebs.push(b);
     return b;
   }
@@ -1063,7 +1075,7 @@ export class Game {
           e.fcd = T.rate * rand(0.85, 1.25);
         }
       }
-      if (!e.ground && !e.noContact && !T.harmless && !e.hidden && p.alive && p.inv <= 0) {
+      if (!e.ground && !e.noContact && !T.harmless && !e.hidden && e.alpha >= 0.6 && p.alive && p.inv <= 0) {
         const rr = e.r * e.scale * 0.8 + p.r;
         if (dist2(e.x, e.y, p.x, p.y) < rr * rr) { p.hurt(); if (!T.invul) this.hitEnemy(e, 25 * this.D.hp, e.x, e.y, true); }
       }
@@ -1078,7 +1090,12 @@ export class Game {
       b.t += dt;
       if (b.orb) { // mine en orbite autour du point de lancement, puis éjectée
         const o = b.orb; o.t += dt;
-        if (o.t < o.rel) { o.a += o.w * dt; o.r += 34 * dt; b.x = o.cx + Math.cos(o.a) * o.r; b.y = o.cy + Math.sin(o.a) * o.r; continue; }
+        if (o.t < o.rel) {
+          o.a += o.w * dt; o.r += 34 * dt; b.x = o.cx + Math.cos(o.a) * o.r; b.y = o.cy + Math.sin(o.a) * o.r;
+          // une mine qui tourne autour du colosse blesse aussi (avant : elle traversait le vaisseau)
+          if (p.alive && p.inv <= 0 && this.state === 'play' && ebDist2(b, p.x, p.y) < ((b.K ? b.K.hr : b.r * 0.72) + HIT_R) ** 2) { b.dead = true; p.hurt(); }
+          continue;
+        }
         const sp = 130 * this.D.bspd; b.vx = Math.cos(o.a) * sp; b.vy = Math.sin(o.a) * sp; b.orb = null;
       }
       if (b.home > 0) { // missile à tête chercheuse (vire progressivement vers le joueur)
@@ -1121,8 +1138,8 @@ export class Game {
       if (b.y < -40 || (b.y > H + 30 && !(b.rise && b.vy < 0)) || b.x < -30 || b.x > W + 30) { b.dead = true; continue; }
       if (p.alive && this.state === 'play') {
         const d2 = dist2(b.x, b.y, p.x, p.y);
-        const rr = b.r * 0.72 + pr;
-        if (p.inv <= 0 && d2 < rr * rr) { b.dead = true; p.hurt(); }
+        const rr = (b.K ? b.K.hr : b.r * 0.72) + HIT_R;
+        if (p.inv <= 0 && ebDist2(b, p.x, p.y) < rr * rr) { b.dead = true; p.hurt(); }
         else if (!b.grazed && d2 < 34 * 34) {
           b.grazed = true;
           if (p.inv > 0) { b.dead = true; fx.ring(b.x, b.y, 2, 12, 0.2, '#bff6ff', 2); continue; }
@@ -1146,16 +1163,18 @@ export class Game {
         if (h.track && h.t < h.warm * 0.85) h.ang += clamp(angDiff(h.ang, angTo(h.x, h.y, p.x, p.y)), -h.track * dt, h.track * dt);
         if (h.va && h.t >= h.warm) h.ang += h.va * dt;
         if (h.t >= h.warm && !h.fired) { h.fired = true; sfx.laserFire(); addShake(0.15); }
-        if (h.t >= h.warm && h.t < h.warm + h.dur && p.alive && p.inv <= 0 && this.state === 'play') {
+        if (h.t >= h.warm && h.t < h.warm + h.dur - 0.1 && p.alive && p.inv <= 0 && this.state === 'play') {
           const dx = p.x - h.x, dy = p.y - h.y, c = Math.cos(h.ang), s = Math.sin(h.ang);
           const along = dx * c + dy * s, perp = Math.abs(dx * s - dy * c);
-          if (along > 0 && perp < h.w * 0.42 + p.r) p.hurt();
+          // seulement là où le rayon est dessiné (avant : un laser court tuait jusqu'au bas de l'écran)
+          if (along > 0 && along < (h.len || 1500) + p.r && perp < h.w * 0.42 + p.r) p.hurt();
         }
         if (h.t >= h.warm + h.dur) this.hazards.splice(i, 1);
       } else if (h.kind === 'shock') {
         if (h.t < 0) continue;
         h.r += h.v * dt; if (h.gap !== null) h.gap += h.gv * dt;
-        if (p.alive && p.inv <= 0 && this.state === 'play') {
+        const vis = Math.min(1, h.t * 4) * Math.min(1, (h.life - h.t) * 3); // opacité du dessin
+        if (vis >= 0.5 && p.alive && p.inv <= 0 && this.state === 'play') {
           const d = Math.sqrt(dist2(p.x, p.y, h.x, h.y));
           if (Math.abs(d - h.r) < h.th * 0.5 + p.r * 0.7 && (h.gap === null || Math.abs(angDiff(Math.atan2(p.y - h.y, p.x - h.x), h.gap)) > h.gw * Math.min(1, 60 / Math.max(60, h.r)) + 0.06)) p.hurt();
         }
@@ -1165,7 +1184,8 @@ export class Game {
         if (h.fol) { const o = h.fol(h); if (o) { h.x = o[0]; h.y = o[1]; } }
         if (h.t >= h.warm) { this.hazards.splice(i, 1); if (h.fn) h.fn(h); }
       } else if (h.kind === 'zone') {
-        if (h.t > 0.35 && h.t < h.life - 0.2 && p.alive && p.inv <= 0 && this.state === 'play' && dist2(p.x, p.y, h.x, h.y) < (h.r * 0.75 + p.r * 0.6) ** 2) p.hurt();
+        const zx = (p.x - h.x) / (h.r * 0.88 + p.r * 0.5), zy = (p.y - h.y) / (h.r * 0.64 + p.r * 0.5);
+        if (h.t > 0.35 && h.t < h.life - 0.2 && p.alive && p.inv <= 0 && this.state === 'play' && zx * zx + zy * zy < 1) p.hurt();
         if (h.t >= h.life) this.hazards.splice(i, 1);
       }
     }
@@ -1235,13 +1255,13 @@ export class Game {
     ctx.globalCompositeOperation = 'source-over';
     this.events.drawFront();
     if (this.events.list.some((e) => e.id === 'eclipse')) { ctx.globalCompositeOperation = 'lighter'; this.drawGlows(false, 1.4); ctx.globalCompositeOperation = 'source-over'; }
-    this.drawHazards();
-    this.drawEB();
-    this.combo.draw();
+    // premier plan du décor (rochers, nuages, traits de vitesse) et vignette : SOUS les tirs, pour ne jamais en cacher un
     this.bg.drawFront(this.player.super > 0);
-    // vignette (profondeur cinéma, bords assombris)
     { const vg = sprite('vignette', 64, 96, (gg) => { const gr = gg.createRadialGradient(32, 48, 22, 32, 48, 62); gr.addColorStop(0, 'rgba(0,0,6,0)'); gr.addColorStop(1, 'rgba(0,0,6,0.55)'); gg.fillStyle = gr; gg.fillRect(0, 0, 64, 96); }, 0.3); baseT(); ctx.drawImage(vg.c, 0, 0, view.w, view.h); }
+    this.combo.draw();
+    this.drawHazards();
     this.hud.draw();
+    this.drawEB(); // tirs ennemis tout en haut : jamais cachés par un message, le bandeau de Lyra ou le bouton Spéciale
     if (this.vs) this.vs.drawHud(this);
     drawFlash();
   }
@@ -1526,6 +1546,7 @@ export class Game {
     ctx.globalCompositeOperation = 'source-over';
   }
   drawEB() {
+    baseT(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     for (const b of this.ebs) {
       const s = b.spr;
       if (b.orient) { setRT(b.x, b.y, Math.atan2(b.vy, b.vx) + Math.PI / 2); ctx.drawImage(s.c, -s.hw, -s.hh, s.w, s.h); }
