@@ -168,19 +168,15 @@ export const BOSS_IMG = {
       { kind: 'cannon', mode: 'detach', hit: [512, 812, 40], poly: HIVE_STING, pivot: [512, 702], sway: 0.05, sp: 2.2 },
     ],
   },
-  // Grand Ver Astral : enroulé, il flotte ; 5 anneaux lumineux, la tête, la queue (le noyau = l'anneau central)
+  // Grand Ver Astral : ver articulé qui serpente à travers l'écran (tête + anneaux + queue découpés dans le dessin)
   worm: {
-    top: 56, hover: true, src: 'assets/bosses/worm.png', glow: 'assets/bosses/worm-glow.png', core: [505, 492, 62], span: [73, 943], units: 280,
-    pal: { c1: '#6a5a2a', c2: '#3a3018', cg: '#ffb030', dk: '#140f06' }, coreCol: '#ffd890',
-    parts: [
-      { kind: 'segment', mode: 'wreck', hit: [385, 195, 56], ell: [385, 195, 68, 68, 0] },
-      { kind: 'segment', mode: 'wreck', hit: [636, 195, 56], ell: [636, 195, 68, 68, 0] },
-      { kind: 'segment', mode: 'wreck', hit: [782, 415, 56], ell: [782, 415, 68, 68, 0] },
-      { kind: 'segment', mode: 'wreck', hit: [225, 470, 56], ell: [225, 470, 68, 68, 0] },
-      { kind: 'segment', mode: 'wreck', hit: [290, 620, 56], ell: [290, 620, 68, 68, 0] },
-      { kind: 'segment', mode: 'wreck', hit: [512, 845, 62], ell: [512, 842, 108, 112, 0], name: 'Tête', msg: 'Tête fracassée !' },
-      { kind: 'arm', mode: 'detach', hit: [895, 255, 50], poly: WORM_TAIL, pivot: [850, 410], sway: 0.09, sp: 1.4, name: 'Queue', msg: 'Queue tranchée !' },
-    ],
+    chain: true, srcW: 722, src: 'assets/bosses/wormchain.png', glow: 'assets/bosses/wormchain-glow.png',
+    pal: { c1: '#4a4a52', c2: '#2a2a30', cg: '#ffb030', dk: '#0e0c08' }, coreCol: '#ff5040',
+    // poly / circ : zone découpée ; anchor : point posé sur la trajectoire ; face : vers où pointe le dessin ; scale : unités du jeu par pixel
+    head: { poly: [[392, 72], [440, 58], [490, 66], [540, 72], [585, 95], [615, 128], [628, 170], [640, 225], [668, 308], [645, 318], [600, 302], [555, 280], [515, 255], [470, 236], [425, 222], [392, 205], [380, 140]], anchor: [520, 205], face: [655, 305], scale: 0.5, ahead: 48, r: 32 },
+    seg: { circ: [416, 556, 46], anchor: [416, 556], face: [480, 556], scale: 0.46, r: 20 },
+    tail: { poly: [[100, 415], [170, 420], [230, 440], [290, 470], [312, 510], [300, 550], [262, 572], [215, 580], [165, 560], [125, 535], [105, 500], [120, 470], [95, 445]], anchor: [290, 515], face: [130, 465], scale: 0.36, r: 22 },
+    parts: [],
   },
   // Séraphin d'Ivoire : 3 auréoles (les canons), 2 grandes ailes, 2 ailes basses
   seraph: {
@@ -273,12 +269,30 @@ function flashOf(s) {
   return c;
 }
 const cache = new Map();
+// ver articulé : chaque morceau (tête, anneau, queue) devient un sprite qu'on oriente le long de la trajectoire
+function chainSprite(im, gl, S, k) {
+  const d = S.poly ? { poly: S.poly } : { ell: [S.circ[0], S.circ[1], S.circ[2], S.circ[2], 0] };
+  const s = cut(im, d, k), g = gl ? cut(gl, d, k) : null;
+  return { s, g, flash: flashOf(s), ax: S.anchor[0], ay: S.anchor[1], base: Math.atan2(S.face[1] - S.anchor[1], S.face[0] - S.anchor[0]), sc: S.scale };
+}
+function chainArt(arch, D, im, gl) {
+  const k = im.naturalWidth / D.srcW, P = bossPalette(D.pal), px = 2;
+  const A = {
+    D, img: true, chain: true, head: chainSprite(im, gl, D.head, k), seg: chainSprite(im, gl, D.seg, k), tail: chainSprite(im, gl, D.tail, k),
+    wounds: [15, 26, 36].map((r) => ({ r, s: woundArt(D.pal, P, px, r) })),
+    chunks: [1, 2, 3].map((n) => chunkArt(D.pal, P, px, 14, 70 + n)),
+  };
+  A.AA = { draw: (c, b, t) => drawChain(c, b, t), drawCore: (c, b, p, t) => drawChainHead(c, b, p, t) };
+  cache.set(arch, A);
+  return A;
+}
 export function bossImageArt(arch) {
   const D = BOSS_IMG[arch];
   if (!D) return null;
   if (cache.has(arch)) return cache.get(arch);
   const im = loadImg(D.src), gl = loadImg(D.glow);
   if (!im || !gl) return null;
+  if (D.chain) return chainArt(arch, D, im, gl);
   const k = im.naturalWidth / 1024;
   // corps = dessin moins les pièces qui se détachent et les décors flottants
   const body = cvs(im.naturalWidth, im.naturalHeight), bg = body.getContext('2d');
@@ -323,7 +337,16 @@ export function bossImageArt(arch) {
 export function applyBossImage(b) {
   const A = bossImageArt(b.archId);
   if (!A) { preloadBossImage(b.archId); return null; }
-  const D = A.D, u = A.u, [cx, cy, cr] = D.core;
+  const D = A.D;
+  if (D.chain) {
+    b.col = { ...D.pal };
+    for (const p of b.parts) p.r = p.kind === 'core' ? D.head.r : p.tail ? D.tail.r : D.seg.r;
+    for (const p of b.parts) if (p.tail) { p.name = 'Queue'; p.img = { msg: 'Queue tranchée !' }; }
+    const lay = b.A.layout;
+    b.A = Object.assign(Object.create(b.A), { move: chainMove, layout(bb, t) { lay.call(this, bb, t); headAhead(bb); } });
+    return A;
+  }
+  const u = A.u, [cx, cy, cr] = D.core;
   const tpl = {};
   for (const p of b.parts) (tpl[p.kind] = tpl[p.kind] || []).push(p);
   const core = tpl.core[0];
@@ -347,6 +370,66 @@ export function applyBossImage(b) {
   if (D.hover) ov.move = hoverMove; // dessin enroulé : il flotte au lieu de serpenter
   b.A = Object.assign(Object.create(b.A), ov);
   return A;
+}
+// le ver serpente à travers l'écran (grande boucle en huit), le corps suit la trajectoire de la tête
+function chainMove(b, dt) {
+  const W = 400;
+  b.mt = (b.mt || 0) + dt * (1 + b.rage * 0.08);
+  b.x = W / 2 + Math.sin(b.mt * 0.62) * W * 0.27;
+  b.y = b.ty + 40 + Math.sin(b.mt * 1.24) * 70;
+  b.hist.push(b.x, b.y);
+  if (b.hist.length > 2400) b.hist.splice(0, 2);
+}
+// la tête (le noyau) est dessinée en avant de la trajectoire, dans le sens de la marche
+function chainDir(b) {
+  const s1 = b.parts.find((p) => p.kind !== 'core' && (p.alive || p.tail));
+  return s1 ? Math.atan2(-s1.oy, -s1.ox) : Math.PI / 2;
+}
+function headAhead(b) {
+  const a = chainDir(b), F = b.art && b.art.D && b.art.D.head ? b.art.D.head.ahead : 40;
+  b.core.ox = Math.cos(a) * F; b.core.oy = Math.sin(a) * F; b.headA = a;
+}
+// dessine un sprite du ver orienté selon a (retourné quand il va vers la gauche, pour rester « à l'endroit »)
+function drawOriented(c, S, a, img, alpha) {
+  const u = S.sc;
+  c.save(); c.rotate(a); if (Math.cos(a) < 0) c.scale(1, -1); c.rotate(-S.base);
+  const s = S.s; if (alpha !== undefined) c.globalAlpha = alpha;
+  c.drawImage(img || s.c, (s.x - S.ax) * u, (s.y - S.ay) * u, s.w * u, s.h * u);
+  c.restore();
+}
+function drawChain(c, b, t) {
+  const A = b.art, segs = b.parts.filter((p) => p.kind !== 'core' && (p.alive || p.tail));
+  const glowA = Math.min(1, 0.35 + 0.2 * Math.sin(t * 4) + b.beat * 0.35 + (b.fury ? 0.25 : 0));
+  for (let k = segs.length - 1; k >= 0; k--) {
+    const p = segs[k], prev = k > 0 ? segs[k - 1] : { ox: 0, oy: 0 };
+    c.save(); c.translate(p.ox, p.oy);
+    if (p.tail) {
+      const a = Math.atan2(p.oy - prev.oy, p.ox - prev.ox);
+      if (p.alive) {
+        drawOriented(c, A.tail, a + Math.sin(t * 3) * 0.12);
+        if (p.flash > 0) { c.globalCompositeOperation = 'lighter'; drawOriented(c, A.tail, a, A.tail.flash, Math.min(0.55, p.flash * 8)); c.globalCompositeOperation = 'source-over'; }
+      } else stump(c, b, 0, 0, 12, t, p.i);
+    } else {
+      const a = Math.atan2(prev.oy - p.oy, prev.ox - p.ox);
+      drawOriented(c, A.seg, a);
+      if (A.seg.g) { c.globalCompositeOperation = 'lighter'; drawOriented(c, A.seg, a, A.seg.g.c, glowA * (0.7 + 0.3 * Math.sin(t * 5 + p.i))); c.globalCompositeOperation = 'source-over'; }
+      if (p.flash > 0) { c.globalCompositeOperation = 'lighter'; drawOriented(c, A.seg, a, A.seg.flash, Math.min(0.55, p.flash * 8)); c.globalCompositeOperation = 'source-over'; }
+    }
+    c.restore();
+  }
+}
+function drawChainHead(c, b, p, t) {
+  const A = b.art, a = b.headA ?? Math.PI / 2;
+  drawOriented(c, A.head, a);
+  c.globalCompositeOperation = 'lighter';
+  if (A.head.g) drawOriented(c, A.head, a, A.head.g.c, Math.min(1, 0.3 + 0.2 * Math.sin(t * 4) + b.beat * 0.3));
+  if (p.flash > 0) drawOriented(c, A.head, a, A.head.flash, Math.min(0.55, p.flash * 8));
+  // œil rouge qui brille (plus fort en Furie)
+  const D = A.D.head, ex = (535 - D.anchor[0]) * D.scale, ey = (210 - D.anchor[1]) * D.scale;
+  c.save(); c.rotate(a); if (Math.cos(a) < 0) c.scale(1, -1); c.rotate(-A.head.base);
+  glowAt(c, b.fury ? '#ff2030' : '#ff5040', ex, ey, 10 + 3 * Math.sin(t * 8), 0.55 + (b.coreOpen ? 0.3 : 0));
+  c.restore();
+  c.globalCompositeOperation = 'source-over';
 }
 function hoverMove(b, dt) {
   b.mt = (b.mt || 0) + dt * (1 + b.rage * 0.06);
@@ -421,17 +504,8 @@ function drawImageBoss(c, b, t) {
   for (const p of b.parts) {
     const d = p.img; if (!d || p.alive) continue;
     if (d.mode === 'detach' && d.stump === false) continue; // pièce flottante (auréole) : rien ne reste
-    if (d.mode === 'detach') {
-      // moignon : cratère noirci qui rougeoie et crache des étincelles
-      const x = p.px || 0, y = p.py || 0, R = Math.max(9, p.r * 0.62);
-      const cr = sprite('bimgCrater', 64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(8,3,3,0.95)'); gr.addColorStop(0.55, 'rgba(20,8,6,0.75)'); gr.addColorStop(1, 'rgba(20,8,6,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }, 0.5);
-      c.drawImage(cr.c, x - R, y - R, R * 2, R * 2);
-      c.globalCompositeOperation = 'lighter';
-      glowAt(c, '#ff4a1a', x, y, R * 1.1, 0.22 + 0.12 * Math.sin(t * 9 + p.i));
-      glowAt(c, '#ffb060', x, y, R * 0.4, 0.2 + 0.15 * Math.sin(t * 13 + p.i));
-      c.globalCompositeOperation = 'source-over';
-      if (Math.random() < 0.06) { const wx = b.x + x * b.sc, wy = b.y + y * b.sc; fx.spark(wx, wy, rand(-60, 60), rand(20, 110), 0.4, 6, '#ffb060', 1.2); }
-    } else { c.globalCompositeOperation = 'lighter'; glowAt(c, '#ff6a1a', p.ox, p.oy, p.r * 0.9, 0.18 + 0.12 * Math.sin(t * 7 + p.i)); c.globalCompositeOperation = 'source-over'; }
+    if (d.mode === 'detach') stump(c, b, p.px || 0, p.py || 0, Math.max(9, p.r * 0.62), t, p.i);
+    else { c.globalCompositeOperation = 'lighter'; glowAt(c, '#ff6a1a', p.ox, p.oy, p.r * 0.9, 0.18 + 0.12 * Math.sin(t * 7 + p.i)); c.globalCompositeOperation = 'source-over'; }
   }
   // flash d'impact : la pièce touchée s'illumine en blanc
   c.globalCompositeOperation = 'lighter';
@@ -441,6 +515,16 @@ function drawImageBoss(c, b, t) {
     if (d.mode === 'detach') drawDetach(c, A, p, P.flash); else drawPiece(c, A, P.s, 0, 0, 0, P.flash);
   }
   c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+}
+// moignon : cratère noirci qui rougeoie et crache des étincelles
+function stump(c, b, x, y, R, t, i) {
+  const cr = sprite('bimgCrater', 64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(8,3,3,0.95)'); gr.addColorStop(0.55, 'rgba(20,8,6,0.75)'); gr.addColorStop(1, 'rgba(20,8,6,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }, 0.5);
+  c.drawImage(cr.c, x - R, y - R, R * 2, R * 2);
+  c.globalCompositeOperation = 'lighter';
+  glowAt(c, '#ff4a1a', x, y, R * 1.1, 0.22 + 0.12 * Math.sin(t * 9 + i));
+  glowAt(c, '#ffb060', x, y, R * 0.4, 0.2 + 0.15 * Math.sin(t * 13 + i));
+  c.globalCompositeOperation = 'source-over';
+  if (Math.random() < 0.06) { const wx = b.x + x * b.sc, wy = b.y + y * b.sc; fx.spark(wx, wy, rand(-60, 60), rand(20, 110), 0.4, 6, '#ffb060', 1.2); }
 }
 function drawImageCore(c, b, p, t) {
   const A = b.art, col = A.D.coreCol || b.col.cg, r = p.r;
@@ -454,6 +538,10 @@ function drawImageCore(c, b, p, t) {
 // débris : une pièce qui se détache tombe en tournoyant (dessin d'origine)
 export function bossImageDebris(b, p) {
   const A = b.art, d = p.img;
+  if (A && A.chain) {
+    const S = p.tail ? A.tail : A.seg, u = S.sc * b.sc, w = S.s.w * u, h = S.s.h * u;
+    return { x: p.x, y: p.y, vx: rand(-40, 40), vy: rand(-70, -30), rot: rand(TAU), vr: rand(-2, 2), r: 14, col: b.col, t: 0, spr: { cv: S.s.c, ox: w / 2, oy: h / 2, w, h } };
+  }
   if (!A || !A.img || !d || d.mode !== 'detach') return null;
   const P = A.byDef.get(d), u = A.u * b.sc, w = P.s.w * u, h = P.s.h * u;
   const [cx, cy] = A.D.core, sx = b.x + (P.s.x + P.s.w / 2 - cx) * u, sy = b.y + (P.s.y + P.s.h / 2 - cy) * u;

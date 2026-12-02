@@ -627,7 +627,7 @@ export class Boss {
     this.A.build(this);
     // Boss dessiné (image fournie) : les pièces sont replacées sur le dessin
     this.imgArt = applyBossImage(this);
-    if (this.imgArt) { const D = this.imgArt.D; this.ty = Math.max(this.ty, view.safeT + 96 + (D.core[1] - D.top) * this.imgArt.u * this.sc); } // le haut du dessin reste sous la barre de vie
+    if (this.imgArt) { const D = this.imgArt.D; this.ty = D.chain ? Math.max(this.ty, view.safeT + 185) : Math.max(this.ty, view.safeT + 96 + (D.core[1] - D.top) * this.imgArt.u * this.sc); } // le haut du dessin reste sous la barre de vie
     // Armes, blessures et grandes attaques propres à ce colosse
     const plan = PLAN[this.archId], pa = PART_ATT[this.archId];
     if (plan) { this.coreAtt = plan.core.slice(); this.coreLight = plan.light; this.woundAtt = plan.wound; this.woundMsg = plan.woundMsg; }
