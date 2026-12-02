@@ -40,6 +40,10 @@ const HYD_C = [[476, 808], [548, 808], [580, 860], [567, 932], [530, 978], [494,
 const HYD_TOP = [[383, 86], [442, 86], [474, 140], [472, 205], [440, 222], [400, 192], [381, 140]];
 const SER_UW = [[146, 16], [210, 43], [300, 140], [385, 205], [440, 262], [449, 336], [405, 352], [330, 317], [250, 264], [180, 212], [158, 130]];
 const SER_LW = [[166, 670], [235, 602], [312, 530], [354, 548], [357, 602], [305, 642], [232, 674]];
+const HEART_SHIP = [[90, 70], [160, 55], [230, 75], [300, 110], [306, 150], [272, 178], [242, 232], [202, 282], [150, 278], [118, 232], [108, 170]];
+const HEART_CLAW_U = [[25, 300], [60, 266], [120, 273], [152, 300], [202, 350], [217, 395], [186, 417], [150, 392], [120, 367], [90, 372], [50, 362], [28, 335]];
+const HEART_CLAW_D = [[200, 523], [232, 560], [182, 577], [152, 602], [141, 650], [151, 700], [136, 752], [90, 767], [38, 722], [36, 680], [68, 650], [98, 620], [113, 575], [150, 538]];
+const HEART_GUNSHIP = [[92, 862], [128, 790], [190, 718], [252, 698], [322, 758], [332, 822], [292, 862], [232, 902], [160, 922], [108, 907]];
 
 export const BOSS_IMG = {
   // Méduse Matriarche : noyau-spirale, 2 épaulières, 2 gatlings, 4 tentacules à pinces
@@ -211,6 +215,26 @@ export const BOSS_IMG = {
       { kind: 'shell', mode: 'wreck', hit: [497, 130, 42], ell: [497, 125, 44, 100, 0], name: 'Flèche', msg: 'Flèche brisée !' },
     ],
   },
+  // Cœur de la Nuée (boss final) : 2 vaisseaux-couveuses, 4 tourelles jumelles, 4 bras-pinces, 2 canonnières (carapaces)
+  heart: {
+    top: 53, src: 'assets/bosses/heart.png', glow: 'assets/bosses/heart-glow.png', core: [512, 512, 72], span: [27, 996], units: 310,
+    pal: { c1: '#6a2a5a', c2: '#3a1430', cg: '#ff4fd8', dk: '#14040f' }, coreCol: '#ffb4f4',
+    parts: [
+      { kind: 'shell', mode: 'detach', hit: [205, 815, 62], poly: HEART_GUNSHIP, pivot: [290, 760], sway: 0.03, sp: 0.9, name: 'Canonnière', msg: 'Canonnière abattue !' },
+      { kind: 'shell', mode: 'detach', hit: MH([205, 815, 62], 512), poly: M(HEART_GUNSHIP, 512), pivot: [734, 760], sway: 0.03, sp: 1.1, name: 'Canonnière', msg: 'Canonnière abattue !' },
+      { kind: 'cannon', mode: 'wreck', hit: [218, 418, 50], ell: [225, 415, 96, 70, 0.3], name: 'Tourelle', msg: 'Tourelle détruite !' },
+      { kind: 'cannon', mode: 'wreck', hit: MH([218, 418, 50], 512), ell: ME([225, 415, 96, 70, 0.3], 512), name: 'Tourelle', msg: 'Tourelle détruite !' },
+      { kind: 'cannon', mode: 'wreck', hit: [258, 650, 50], ell: [255, 655, 96, 70, -0.3], name: 'Tourelle', msg: 'Tourelle détruite !' },
+      { kind: 'cannon', mode: 'wreck', hit: MH([258, 650, 50], 512), ell: ME([255, 655, 96, 70, -0.3], 512), name: 'Tourelle', msg: 'Tourelle détruite !' },
+      { kind: 'arm', mode: 'detach', hit: [80, 318, 48], poly: HEART_CLAW_U, pivot: [205, 398], sway: 0.07, sp: 1.5, name: 'Pince', msg: 'Pince arrachée !' },
+      { kind: 'arm', mode: 'detach', hit: MH([80, 318, 48], 512), poly: M(HEART_CLAW_U, 512), pivot: [819, 398], sway: 0.07, sp: 1.3, name: 'Pince', msg: 'Pince arrachée !' },
+      { kind: 'arm', mode: 'detach', hit: [92, 705, 48], poly: HEART_CLAW_D, pivot: [210, 545], sway: 0.06, sp: 1.2, name: 'Pince', msg: 'Pince arrachée !' },
+      { kind: 'arm', mode: 'detach', hit: MH([92, 705, 48], 512), poly: M(HEART_CLAW_D, 512), pivot: [814, 545], sway: 0.06, sp: 1.6, name: 'Pince', msg: 'Pince arrachée !' },
+      { kind: 'pod', mode: 'detach', hit: [195, 160, 60], poly: HEART_SHIP, pivot: [290, 290], sway: 0.03, sp: 0.8, name: 'Couveuse', msg: 'Couveuse abattue !' },
+      { kind: 'pod', mode: 'detach', hit: MH([195, 160, 60], 512), poly: M(HEART_SHIP, 512), pivot: [734, 290], sway: 0.03, sp: 1, name: 'Couveuse', msg: 'Couveuse abattue !' },
+    ],
+    decor: [[172, 655, 28], [852, 655, 28], [358, 870, 32], [670, 885, 40], [382, 100, 42, 0], [645, 110, 42, 0]],
+  },
 };
 export const hasBossImage = (arch) => !!BOSS_IMG[arch];
 
@@ -318,7 +342,7 @@ export function bossImageArt(arch) {
     if (d.root) { const r = cut(body, { ell: d.root }, k); out.root = { s: r, wreck: wreckOf(r) }; }
     return out;
   });
-  const decor = (D.decor || []).map(([x, y, r]) => ({ x, y, r, s: cut(im, { ell: [x, y, r, r, 0] }, k) }));
+  const decor = (D.decor || []).map(([x, y, r, spin]) => ({ x, y, r, spin: spin ?? 1, s: cut(im, { ell: [x, y, r, r, 0] }, k) }));
   const P = bossPalette(D.pal), px = 2;
   const A = {
     D, k, u: D.units / (D.span[1] - D.span[0]), body, glowBody, parts, decor, img: true,
@@ -487,7 +511,7 @@ function drawImageBoss(c, b, t) {
   // décors flottants (orbes) : flottent et tournent
   A.decor.forEach((o, i) => {
     const ox = (o.x - cx) * u, oy = (o.y - cy) * u + Math.sin(t * 1.7 + i * 1.3) * 3, r = o.r * u;
-    c.save(); c.translate(ox, oy); c.rotate(t * (i % 2 ? -1.4 : 1.1)); c.drawImage(o.s.c, -r - u, -r - u, (r + u) * 2, (r + u) * 2); c.restore();
+    c.save(); c.translate(ox, oy); c.rotate(t * (i % 2 ? -1.4 : 1.1) * o.spin); c.drawImage(o.s.c, -r - u, -r - u, (r + u) * 2, (r + u) * 2); c.restore();
   });
   // épaves des pièces détruites, puis pièces encore en vie par-dessus (là où elles se recouvrent)
   let wrecked = false;
