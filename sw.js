@@ -1,7 +1,13 @@
 // Service worker : met tout le jeu en cache pour jouer hors ligne
-const VERSION = 'astralfury-202612021339';
+const VERSION = 'astralfury-202612021435';
 const ASSETS = [
   "./",
+  "assets/aliens/bulle-glow.png",
+  "assets/aliens/bulle.png",
+  "assets/aliens/fouisseur-glow.png",
+  "assets/aliens/fouisseur.png",
+  "assets/aliens/mante-glow.png",
+  "assets/aliens/mante.png",
   "assets/bosses/crab-glow.png",
   "assets/bosses/crab.png",
   "assets/bosses/dread-glow.png",
@@ -103,6 +109,7 @@ const ASSETS = [
   "js/engine/sculpt.js",
   "js/engine/sprites.js",
   "js/game/alienart.js",
+  "js/game/alienimg.js",
   "js/game/art.js",
   "js/game/background.js",
   "js/game/bgart.js",

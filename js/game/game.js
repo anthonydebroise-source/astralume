@@ -31,6 +31,7 @@ import { sfx } from '../audio/sfx.js';
 import { music } from '../audio/music.js';
 import { drawPart } from './art.js';
 import { drawAlienSculpt, hasAlienArt } from './alienart.js';
+import { drawAlienImage, hasAlienImage, preloadAlienImages } from './alienimg.js';
 
 // ---------- Sprites de projectiles ----------
 const BK = {
@@ -244,6 +245,7 @@ export class Game {
     if (def.mode === 'rush') { this.rushQ = def.rush.slice(); this.rushN = 0; this.rushWait = false; for (const b of this.rushQ) prebakeBoss(this, b.arch, false); }
     // pré-rendu des pièces du boss (évite un à-coup à son arrivée)
     for (const ev of this.tl) if (ev.kind === 'boss') prebakeBoss(this, ev.arch, ev.mini);
+    preloadAlienImages(); // aliens peints : chargés dès le début du niveau
     music.play(def.music, true);
     music.setIntensity(0.5);
   }
@@ -1342,6 +1344,7 @@ export class Game {
     for (const e of this.enemies) {
       if (e.dead || e.ground !== ground) continue;
       if (e.y < -80 || e.y > view.h + 80) continue;
+      if (e.alpha > 0.05 && drawAlienImage(e, this)) continue; // alien peint (image fournie)
       if (e.alpha > 0.05 && hasAlienArt(e.type) && drawAlienSculpt(e, this)) continue;
       if (pro && e.alpha > 0.05) { drawEnemyPro(e); continue; }
       setRTS(e.x, e.y, e.face || 0, e.scale, e.scale);
@@ -1353,7 +1356,7 @@ export class Game {
     ctx.globalCompositeOperation = 'lighter';
     const spec = sprite('espec', 32, 32, (g) => { const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.3, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); }, 0.6);
     for (const e of this.enemies) {
-      if (e.dead || e.ground !== ground || e.alpha < 0.5 || e.T.cls === 'xs' || e.type === 'mimique' || e.type === 'bulle') continue;
+      if (e.dead || e.ground !== ground || e.alpha < 0.5 || e.T.cls === 'xs' || e.type === 'mimique' || e.type === 'bulle' || hasAlienImage(e.type)) continue;
       const r = e.r * e.scale, s2 = r * 0.42;
       ctx.globalAlpha = 0.5 * e.alpha;
       ctx.drawImage(spec.c, e.x - r * 0.34 - s2, e.y - r * 0.42 - s2, s2 * 2, s2 * 2);
