@@ -196,6 +196,25 @@ export const BOSS_IMG = {
       { kind: 'arm', mode: 'detach', hit: MH([245, 625, 42], 512), poly: M(SER_LW, 512), pivot: [684, 560], sway: 0.05, sp: 2.4, behind: true, ph: 3.1 },
     ],
   },
+  // Forteresse Halo : 6 paraboles + 2 émetteurs bleus (modules), 3 pointes de cuivre + la flèche du haut (rayons)
+  ring: {
+    top: 24, src: 'assets/bosses/ring.png', glow: 'assets/bosses/ring-glow.png', core: [495, 432, 56], span: [72, 916], units: 285,
+    pal: { c1: '#3a5a50', c2: '#2a3a40', cg: '#5fffa0', dk: '#08140f' }, coreCol: '#a8ffb8',
+    parts: [
+      { kind: 'segment', mode: 'detach', hit: [330, 100, 36], ell: [330, 100, 42, 40, 0], pivot: [372, 185], sway: 0.07, sp: 1.3, name: 'Parabole', msg: 'Parabole arrachée !' },
+      { kind: 'segment', mode: 'detach', hit: [668, 100, 36], ell: [668, 100, 42, 40, 0], pivot: [624, 185], sway: 0.07, sp: 1.1, name: 'Parabole', msg: 'Parabole arrachée !' },
+      { kind: 'segment', mode: 'detach', hit: [150, 238, 46], ell: [150, 238, 52, 60, -0.3], pivot: [182, 322], sway: 0.06, sp: 1.5, name: 'Parabole', msg: 'Parabole arrachée !' },
+      { kind: 'segment', mode: 'detach', hit: [846, 232, 46], ell: [846, 232, 52, 60, 0.3], pivot: [814, 320], sway: 0.06, sp: 1.2, name: 'Parabole', msg: 'Parabole arrachée !' },
+      { kind: 'segment', mode: 'detach', hit: [172, 615, 48], ell: [172, 615, 58, 62, 0.3], pivot: [218, 640], sway: 0.05, sp: 1.4, name: 'Parabole', msg: 'Parabole arrachée !' },
+      { kind: 'segment', mode: 'detach', hit: [828, 612, 48], ell: [828, 612, 58, 62, -0.3], pivot: [784, 636], sway: 0.05, sp: 1.6, name: 'Parabole', msg: 'Parabole arrachée !' },
+      { kind: 'segment', mode: 'wreck', hit: [205, 412, 50], ell: [195, 412, 94, 62, 0], name: 'Émetteur', msg: 'Émetteur détruit !' },
+      { kind: 'segment', mode: 'wreck', hit: [789, 412, 50], ell: [799, 412, 94, 62, 0], name: 'Émetteur', msg: 'Émetteur détruit !' },
+      { kind: 'shell', mode: 'wreck', hit: [235, 770, 50], ell: [235, 770, 98, 46, -0.45], name: 'Pointe', msg: 'Pointe brisée !' },
+      { kind: 'shell', mode: 'wreck', hit: [759, 770, 50], ell: [759, 770, 98, 46, 0.45], name: 'Pointe', msg: 'Pointe brisée !' },
+      { kind: 'shell', mode: 'wreck', hit: [497, 885, 54], ell: [497, 885, 82, 100, 0], name: 'Pointe', msg: 'Pointe brisée !' },
+      { kind: 'shell', mode: 'wreck', hit: [497, 130, 42], ell: [497, 125, 44, 100, 0], name: 'Flèche', msg: 'Flèche brisée !' },
+    ],
+  },
 };
 export const hasBossImage = (arch) => !!BOSS_IMG[arch];
 
