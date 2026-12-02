@@ -53,7 +53,7 @@ register('title', {
       h('div', { class: 'title-top' }, h('div', null, '1UP', h('b', null, String(S.best || 0).padStart(8, '0'))), h('div', { class: 'r' }, 'HI-SCORE', h('b', null, String(Math.max(S.best || 0, 100000)).padStart(8, '0')))),
       h('div', { class: 'freeplay' }, 'FREE PLAY · CRÉDITS ∞'),
       h('div', { class: 'tap arcade-tap' }, h('span', { class: 'chev' }, '▶'), 'Touche pour jouer', h('span', { class: 'chev r' }, '◀')),
-      h('div', { class: 'title-feats' }, '320 niveaux', h('i', null, '✦'), '10 vaisseaux', h('i', null, '✦'), '7 colosses'),
+      h('div', { class: 'title-feats' }, '320 niveaux', h('i', null, '✦'), '10 vaisseaux', h('i', null, '✦'), '12 colosses'),
       h('div', { class: 'ver' }, 'v' + app.version + ' · aucune pub imposée'));
     drawTitleScene.slammed = false;
     widget(scene, (r, t) => drawTitleScene(r, t, S.ship));
@@ -221,9 +221,11 @@ register('map', {
       const locked = W.w * 10 + 1 > S.maxLevel;
       const stars = worldStars(W.w);
       const lit = levelStars(W.w * 10 + 10).some((x) => x > 0);
-      const cv = planetCanvas(W, 84, lit);
+      const cv = planetCanvas(W, 96, lit);
       const img = h('canvas', { width: cv.width, height: cv.height });
       img.getContext('2d').drawImage(cv, 0, 0);
+      // décor peint pas encore chargé : la planète se redessine dès qu'il arrive
+      if (cv.pending) { let n = 0; const retry = () => { if (!img.isConnected && n > 0) return; const c2 = planetCanvas(W, 96, lit); if (c2 !== cv) { const g2 = img.getContext('2d'); g2.clearRect(0, 0, img.width, img.height); g2.drawImage(c2, 0, 0); } if (c2.pending && ++n < 30) setTimeout(retry, 400); }; setTimeout(retry, 400); }
       const card = h('div', { class: 'wcard' + (locked ? ' locked' : '') + (W.w === cw ? ' current' : ''), onclick: () => { if (locked) { sfx.deny(); toast('Monde verrouillé', `Terminez le monde ${W.w} pour l’atteindre.`, SVG.lock, '#9aa0d8'); return; } sfx.open(); go('world', { w: W.w }); } },
         img, h('div', { class: 'info' }, h('div', { class: 'wn' }, `Monde ${W.w + 1} · ${W.type === 'planet' ? 'Planète' : 'Espace'}`), h('div', { class: 'wt', style: `color:${W.pal.neb2}` }, W.name),
           h('div', { class: 'ws' }, `★ ${stars} / 90 · Étoile ${STARS[W.w].name}`), lit ? h('div', { class: 'relit' }, `✦ ${STARS[W.w].name} rallumée`) : h('div', { class: 'muted small' }, W.lore)),

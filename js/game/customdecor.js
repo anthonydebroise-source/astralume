@@ -25,3 +25,10 @@ export function customDecor(n, theme) {
   if (!d || !d.layers.every((l) => l.img.complete && l.img.naturalWidth > 0)) return null;
   return d;
 }
+// image peinte d'un thème (pour les planètes de la carte), si elle est chargée
+export function themeImage(theme) {
+  const d = DEC.get('t:' + theme), im = d && d.layers[0] && d.layers[0].img;
+  return im && im.complete && im.naturalWidth > 0 ? im : null;
+}
+export const themeHasImage = (theme) => DEC.has('t:' + theme);
+export const decorsReady = () => loaded;

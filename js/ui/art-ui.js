@@ -41,39 +41,7 @@ export function drawLogo(r, t) {
 }
 
 // Planète d'un monde (vignette statique, mise en cache)
-const planetCache = new Map();
-export function planetCanvas(W, size, lit) {
-  const key = W.w + '|' + size + '|' + lit;
-  let c = planetCache.get(key);
-  if (c) return c;
-  c = makeCanvas(size * 2, size * 2);
-  const g = c.getContext('2d');
-  g.scale(2, 2);
-  const P = W.pal, R = size * 0.34, cx = size / 2, cy = size / 2;
-  const rng = new RNG(W.w * 31 + 7);
-  let gr = g.createRadialGradient(cx, cy, R * 0.6, cx, cy, size / 2);
-  gr.addColorStop(0, rgba(P.neb2, lit ? 0.55 : 0.25)); gr.addColorStop(1, rgba(P.neb2, 0));
-  g.fillStyle = gr; g.fillRect(0, 0, size, size);
-  g.save(); g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.clip();
-  gr = g.createRadialGradient(cx - R * 0.4, cy - R * 0.4, R * 0.1, cx, cy, R);
-  const base = W.type === 'planet' ? P.g2 : P.neb1;
-  gr.addColorStop(0, lighten(base, 0.45)); gr.addColorStop(0.7, base); gr.addColorStop(1, darken(base, 0.6));
-  g.fillStyle = gr; g.fillRect(cx - R, cy - R, R * 2, R * 2);
-  if (W.type === 'planet') {
-    for (let i = 0; i < 6; i++) { g.fillStyle = rgba(i % 2 ? P.deco : darken(P.g1, 0.3), 0.35); g.beginPath(); g.ellipse(cx + rng.range(-R, R), cy + rng.range(-R, R), rng.range(R * 0.2, R * 0.6), rng.range(R * 0.1, R * 0.3), rng.range(0, 3), 0, TAU); g.fill(); }
-    g.strokeStyle = rgba(P.liquid, 0.7); g.lineWidth = R * 0.08; g.beginPath(); g.moveTo(cx - R, cy + rng.range(-R, R) * 0.5); g.bezierCurveTo(cx - R * 0.3, cy - R, cx + R * 0.3, cy + R, cx + R, cy + rng.range(-R, R) * 0.4); g.stroke();
-  } else {
-    for (let i = 0; i < 5; i++) { g.fillStyle = rgba(i % 2 ? P.neb2 : darken(P.neb1, 0.4), 0.4); g.fillRect(cx - R, cy - R + i * R * 0.42 + rng.range(-4, 4), R * 2, R * rng.range(0.1, 0.22)); }
-  }
-  const sh = g.createLinearGradient(cx - R, cy - R, cx + R, cy + R); sh.addColorStop(0.5, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,0.7)');
-  g.fillStyle = sh; g.fillRect(cx - R, cy - R, R * 2, R * 2);
-  g.restore();
-  g.strokeStyle = rgba(lighten(P.neb2, 0.4), 0.8); g.lineWidth = 1.2; g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.stroke();
-  if (W.w % 3 === 1 || W.w === 31) { g.strokeStyle = rgba(P.deco2, 0.75); g.lineWidth = 2.2; g.beginPath(); g.ellipse(cx, cy, R * 1.5, R * 0.35, -0.4, 0, TAU); g.stroke(); }
-  if (lit) { g.fillStyle = '#fff6c8'; g.save(); g.translate(cx + R * 0.95, cy - R * 0.95); starPath(g, 4, R * 0.35, R * 0.08, 0, false); g.fill(); g.restore(); }
-  planetCache.set(key, c);
-  return c;
-}
+export { planetCanvas } from './planets.js'; // planètes de la carte : voir planets.js
 
 // Coffre animé
 import { drawChestLux } from './treasure-art.js';
