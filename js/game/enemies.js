@@ -836,7 +836,7 @@ gdef('canon', {
     c.restore();
   },
   fire(e, g) {
-    burst(g, e, 3, 0.12, () => { const a = e.data.aim ?? Math.PI / 2; for (const s of [-5, 5]) shoot(g, e.x + Math.cos(a + Math.PI / 2) * s + Math.cos(a) * e.r, e.y + Math.sin(a + Math.PI / 2) * s + Math.sin(a) * e.r, a, 175, 'orb'); });
+    burst(g, e, 3, 0.12, () => { const a = e.data.aim ?? Math.PI / 2; e.data.kick = e.t; for (const s of [-5, 5]) shoot(g, e.x + Math.cos(a + Math.PI / 2) * s + Math.cos(a) * e.r, e.y + Math.sin(a + Math.PI / 2) * s + Math.sin(a) * e.r, a, 175, 'orb'); });
   },
 });
 

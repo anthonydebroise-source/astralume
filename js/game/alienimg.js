@@ -66,6 +66,28 @@ export const ALIEN_IMG = {
   spectre: { src: 'assets/aliens/spectre.png', glow: 'assets/aliens/spectre-glow.png', c: [512, 420], span: [302, 721], w: 2.2, tint: true, wave: [540, 34, 4.2, 875] },
   // Spore : bulle de spores dans son anneau ; elle éclate en orbes si on la frôle
   spore: { src: 'assets/aliens/spore.png', glow: 'assets/aliens/spore-glow.png', c: [508, 502], span: [68, 949], w: 2.6, tint: true, pulse: true, spin: 0.35 },
+  // Nautile : coquille blindée qui tourne sur sa spirale en crachant ses orbes (rotation donnée par le jeu)
+  nautile: { src: 'assets/aliens/nautile.png', glow: 'assets/aliens/nautile-glow.png', c: [450, 500], span: [76, 965], w: 3.0, tint: true },
+  // Méduse : cloche qui palpite, tentacules qui ondoient
+  meduse: { src: 'assets/aliens/meduse.png', glow: 'assets/aliens/meduse-glow.png', c: [512, 330], span: [200, 838], w: 2.6, tint: true, pulse: true, wave: [420, 30, 3.2, 900] },
+  // Cristallier : raie de cristal ; reste droite (pas de toupie) et bat lentement des ailes
+  cristallier: {
+    src: 'assets/aliens/cristallier.png', glow: 'assets/aliens/cristallier-glow.png', c: [512, 440], span: [39, 984], w: 3.9, tint: true, upright: true,
+    wings: [
+      { poly: [[0, 120], [345, 120], [345, 660], [0, 660]], pivot: [345, 420], flap: 0.16, sp: 2.4 },
+      { poly: M([[0, 120], [345, 120], [345, 660], [0, 660]], 512), pivot: [679, 420], flap: 0.16, sp: 2.4 },
+    ],
+  },
+  // Canon lourd : tourelle au sol qui vise le joueur (canon dessiné vers le bas) et recule à chaque tir
+  canon: { src: 'assets/aliens/canon.png', glow: 'assets/aliens/canon-glow.png', c: [512, 420], span: [200, 821], w: 2.7, tint: true, aim: true, socket: true, recoil: 40 },
+  // Phasme : insecte qui se téléporte ; pattes qui s'agitent, image qui « glitche » pendant le saut
+  phasme: {
+    src: 'assets/aliens/phasme.png', glow: 'assets/aliens/phasme-glow.png', c: [512, 420], span: [161, 862], w: 3.5, tint: true, glitch: true,
+    wings: [
+      { poly: [[40, 40], [345, 40], [345, 600], [400, 700], [470, 760], [470, 990], [40, 990]], pivot: [350, 420], side: -1, base: 0, amp: 0.07, sp: 7 },
+      { poly: M([[40, 40], [345, 40], [345, 600], [400, 700], [470, 760], [470, 990], [40, 990]], 512), pivot: [674, 420], side: 1, base: 0, amp: 0.07, sp: 7 },
+    ],
+  },
 };
 export const hasAlienImage = (type) => !!ALIEN_IMG[type];
 
@@ -134,7 +156,7 @@ export function drawAlienImage(e, g) {
   const t = e.t, u = Wu / pxW;                                        // unités par pixel de la toile réduite
   const sk = A.k * A.out;                                             // pixels réduits par pixel du dessin (1024)
   const ox = D.c[0] * sk, oy = D.c[1] * sk;                           // centre de l'alien dans la toile réduite
-  let rot = (D.aim ? (e.data.aim ?? Math.PI / 2) - Math.PI / 2 : e.face || 0) + (D.spin ? t * D.spin : 0) + (D.wobble ? Math.sin(t * 2.3 + e.seed) * D.wobble : 0);
+  let rot = (D.aim ? (e.data.aim ?? Math.PI / 2) - Math.PI / 2 : D.upright ? 0 : e.face || 0) + (D.spin ? t * D.spin : 0) + (D.wobble ? Math.sin(t * 2.3 + e.seed) * D.wobble : 0);
   const c = ctx;
   // Fouisseur : le trou, puis l'alien qui en sort
   let pop = 1;
@@ -155,6 +177,8 @@ export function drawAlienImage(e, g) {
   const br = D.pulse ? 1 + 0.04 * Math.sin(t * 5 + e.seed) : 1;
   const ch = D.chomp ? Math.pow(Math.abs(Math.sin(t * 4 + e.seed)), 6) * 0.08 : 0; // « gloups »
   setRTS(e.x, e.y, rot, u * pop * br * (1 + ch), u * pop * br * (1 - ch));
+  // recul au tir (Canon lourd) : toute la tourelle repart en arrière, à l'opposé du canon
+  if (D.recoil && e.data.kick !== undefined) { const kt = (t - e.data.kick) / 0.16; if (kt >= 0 && kt < 1) c.translate(0, -D.recoil * sk * (1 - kt) * (1 - kt)); }
   c.globalAlpha = e.alpha;
   // ailes derrière le corps : battement autour de l'attache (insectes), repli vers le corps (raie), glissement (carapaces)
   for (const W of A.wings) {
@@ -176,6 +200,12 @@ export function drawAlienImage(e, g) {
   c.globalAlpha = e.alpha * ga;
   put(A.glow);
   if (e.flash > 0) { c.globalAlpha = Math.min(0.8, e.flash * 8) * e.alpha; c.drawImage(A.flash, -ox, -oy); }
+  // téléportation (Phasme) : images décalées qui tremblent pendant qu'il disparaît et réapparaît
+  if (D.glitch && e.alpha < 0.98) {
+    const q = 1 - e.alpha, j = Math.sin(t * 57 + e.seed) * 0.5 + 0.5;
+    c.globalAlpha = 0.5 * q; c.drawImage(A.body, -ox + (10 + 18 * j) * q * sk * 4, -oy);
+    c.globalAlpha = 0.35 * q; c.drawImage(A.glow, -ox - (10 + 18 * (1 - j)) * q * sk * 4, -oy);
+  }
   c.globalCompositeOperation = 'source-over';
   if (D.armor && e.armor > 0 && e.armorMax) shield(c, e, Wu / e.scale, t);
   c.globalAlpha = 1;
