@@ -31,6 +31,7 @@ import { isLit } from './economy/quest.js';
 import { logEvent, logFirstOpen, EVENTS } from './stats.js';
 import { loadCustomDecor } from './game/customdecor.js';
 import { preloadShipImages } from './game/shipimages.js';
+import { warmSkins } from './game/hypercar.js';
 import { preloadBackdrops } from './ui/backdrops.js';
 loadCustomDecor(); preloadShipImages(); preloadBackdrops();
 import { addMastery, markPerfect, masteryOf } from './economy/mastery.js';
@@ -39,6 +40,7 @@ import { addMastery, markPerfect, masteryOf } from './economy/mastery.js';
 await initStorage(); // stockage prêt (instantané sur le web ; lecture des Preferences dans l'app)
 load();
 logFirstOpen();
+warmSkins(); // peintures équipées calculées à l'avance
 initRenderer();
 view.quality = S.settings.quality || 'auto';
 refreshFx(); setFpsMeter(S.settings.fps);

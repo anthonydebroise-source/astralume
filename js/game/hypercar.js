@@ -4,7 +4,7 @@
 import { TAU, rgba, lighten, darken, clamp, hslHex } from '../engine/math.js';
 import { makeCanvas } from '../engine/sprites.js';
 import { sculptShip, SFW, SFH, SOX, SOY } from './shipsculpt.js';
-import { shipImage, skinned, shipMask, EVO_IMG_TIER } from './shipimages.js';
+import { shipImage, repainted, shipMask, EVO_IMG_TIER } from './shipimages.js';
 import { S as SAVE } from '../economy/save.js';
 import { shipSkin } from './skins.js';
 
@@ -463,6 +463,23 @@ function specFor(id, skin) {
   if (!sp) { const sk = shipSkin(id, skin); sp = Object.assign({}, base, sk ? { paint: sk.paint, accent: sk.accent || base.accent, led: sk.led || base.led, tail: sk.tail || base.tail } : {}); specCache.set(k, sp); }
   return sp;
 }
+// Finition de prestige (3e peinture, peintures exclusives) : reflet irisé qui balaie la carrosserie
+const holoCv = makeCanvas(8, 8), holoG = holoCv.getContext('2d');
+function holo(c, SI, D, im, t, sk) {
+  const W = 192, H = Math.round(W * (im.height || im.naturalHeight) / (im.width || im.naturalWidth));
+  if (holoCv.width !== W || holoCv.height !== H) { holoCv.width = W; holoCv.height = H; }
+  holoG.globalCompositeOperation = 'copy'; holoG.drawImage(im, 0, 0, W, H);
+  holoG.globalCompositeOperation = 'source-in';
+  // bande irisée étroite qui traverse le vaisseau toutes les 4 s environ (hors de la bande : rien)
+  const u = ((t * 0.24) % 1) * 2.4 - 0.7, x0 = W * u, gr = holoG.createLinearGradient(x0 - W * 0.45, -H * 0.1, x0 + W * 0.45, H * 0.4);
+  const a = sk && sk.accent ? sk.accent : '#7df9ff';
+  gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.32, 'rgba(255,255,255,0)'); gr.addColorStop(0.4, a); gr.addColorStop(0.47, '#ff7ad9'); gr.addColorStop(0.53, '#fff7c8'); gr.addColorStop(0.6, '#7dfcff'); gr.addColorStop(0.68, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  holoG.fillStyle = gr; holoG.fillRect(0, 0, W, H);
+  const a0 = c.globalAlpha;
+  c.globalCompositeOperation = 'soft-light'; c.globalAlpha = a0 * 0.85; c.drawImage(holoCv, D.x, D.y, D.w, D.h);
+  c.globalCompositeOperation = 'lighter'; c.globalAlpha = a0 * 0.22; c.drawImage(holoCv, D.x, D.y, D.w, D.h);
+  c.globalAlpha = a0; c.globalCompositeOperation = 'source-over';
+}
 export function drawHypercar(c, id, t, bank = 0, o) {
   const look = shipLook(id, o);
   const S = specFor(id, look.skin);
@@ -473,15 +490,19 @@ export function drawHypercar(c, id, t, bank = 0, o) {
   // vaisseau dessiné (image fournie) : flammes animées du jeu + image + halo des néons + reflet qui passe
   const SI = shipImage(id, look.tier >= EVO_IMG_TIER);
   if (SI) {
-    const D = SI.D, im = skinned(SI, look.skin ? S.paint : D.tint || null);
-    engines(c, { ...S, engines: D.engines || S.engines, paint: look.skin ? S.paint : D.flame || S.paint }, t);
+    const D = SI.D, sk = look.skin ? shipSkin(id, look.skin) : D.tint ? { paint: D.tint, accent: '#fff2c8' } : null;
+    const R = sk ? repainted(SI, sk) : null, im = R ? R.img : SI.img, gl = R ? R.glow : SI.glow;
+    // flammes : couleur de la traîne ou de l'accent de la peinture (une peinture sombre ne donne pas des flammes noires)
+    engines(c, { ...S, engines: D.engines || S.engines, paint: sk ? sk.tail || sk.accent || sk.paint : D.flame || S.paint }, t);
     c.drawImage(im, D.x, D.y, D.w, D.h);
-    if (SI.glow.complete && SI.glow.naturalWidth) {
+    if (gl && (gl.complete === undefined || (gl.complete && gl.naturalWidth))) {
       c.globalCompositeOperation = 'lighter';
-      const a0 = c.globalAlpha; c.globalAlpha = a0 * (0.55 + 0.25 * Math.sin(t * 4) + 0.12 * look.tier);
-      c.drawImage(SI.glow, D.x, D.y, D.w, D.h); c.globalAlpha = a0;
+      const a0 = c.globalAlpha, fast = look.skin >= 2 ? 0.18 * Math.sin(t * 9) : 0; // « Surchauffe » et au-dessus : néons qui battent
+      c.globalAlpha = a0 * (0.55 + 0.25 * Math.sin(t * 4) + fast + 0.12 * look.tier);
+      c.drawImage(gl, D.x, D.y, D.w, D.h); c.globalAlpha = a0;
       c.globalCompositeOperation = 'source-over';
     }
+    if (look.skin === 3 || (sk && sk.exclusive)) holo(c, SI, D, im, t, sk); // peinture de prestige : reflet holographique animé
     const mk = shipMask(SI);
     sheen(c, { cv: mk, mask: mk, fx: -D.x, fy: -D.y, fw: D.w, fh: D.h }, t, bank);
     return;
@@ -506,3 +527,18 @@ export function drawHypercar(c, id, t, bank = 0, o) {
   if (S.live) S.live(c, t, S);
 }
 export const HYPERCAR_IDS = Object.keys(SPECS);
+// Prépare à l'avance (pendant les menus) les peintures équipées : aucun à-coup au départ d'un niveau
+export function warmSkins() {
+  const todo = [];
+  for (const id in SAVE.ships || {}) {
+    const st = SAVE.ships[id], sk = st && st.own && st.skin ? shipSkin(id, st.skin) : null;
+    if (sk) todo.push([id, sk, false], [id, sk, true]);
+  }
+  const step = () => {
+    const it = todo.shift(); if (!it) return;
+    const SI = shipImage(it[0], it[2]);
+    if (SI && (!it[2] || SI.D.src.includes('-evo'))) repainted(SI, it[1]);
+    setTimeout(step, 120);
+  };
+  setTimeout(step, 1500);
+}
