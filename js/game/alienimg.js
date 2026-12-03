@@ -88,6 +88,13 @@ export const ALIEN_IMG = {
       { poly: M([[40, 40], [345, 40], [345, 600], [400, 700], [470, 760], [470, 990], [40, 990]], 512), pivot: [674, 420], side: 1, base: 0, amp: 0.07, sp: 7 },
     ],
   },
+  // Ver serpent : tête (dessinée de trois quarts, retournée pour rester à l'endroit), anneaux et queue orientés selon le trajet
+  serpent: { src: 'assets/aliens/serpent.png', glow: 'assets/aliens/serpent-glow.png', c: [190, 505], span: [46, 321], w: 2.5, tint: true, rot0: -0.79, flipSide: true },
+  serpentSeg: { src: 'assets/aliens/serpent-seg.png', glow: 'assets/aliens/serpent-seg-glow.png', c: [512, 512], span: [394, 629], w: 2.5, tint: true, headTint: true, alt: (e) => (e.data.last ? 'serpentQueue' : null) },
+  serpentQueue: { src: 'assets/aliens/serpent-queue.png', glow: 'assets/aliens/serpent-queue-glow.png', c: [905, 425], span: [692, 982], w: 2.7, tint: true, headTint: true, rot0: 2.42 },
+  // Faux-Trésor : coffre qui tombe comme un butin, tremble, puis s'ouvre sur le monstre qui claque des mâchoires
+  mimique: { src: 'assets/aliens/mimique.png', glow: 'assets/aliens/mimique-glow.png', c: [512, 440], span: [279, 743], w: 2.6, tint: true, chomp: true, alt: (e) => (e.data.st === 'hide' || (e.data.st === 'reveal' && e.data.rt < 0.2) ? 'mimiqueCoffre' : null) },
+  mimiqueCoffre: { src: 'assets/aliens/mimique-coffre.png', glow: 'assets/aliens/mimique-coffre-glow.png', c: [512, 440], span: [279, 743], w: 2.6, tint: true, wobble: 0.1, shake: (e) => (e.data.st === 'reveal' ? 0.22 : 0) },
 };
 export const hasAlienImage = (type) => !!ALIEN_IMG[type];
 
@@ -146,17 +153,21 @@ function art(type, col, pxW) {
 // ---------- Dessin en jeu ----------
 // renvoie false si l'alien n'a pas de dessin (ou s'il n'est pas encore chargé) : le jeu garde alors l'ancien rendu
 export function drawAlienImage(e, g) {
-  const D = ALIEN_IMG[e.type];
+  let type = e.type, D = ALIEN_IMG[type];
   if (!D) return false;
+  if (D.alt) { const a = D.alt(e); if (a && ALIEN_IMG[a]) { type = a; D = ALIEN_IMG[a]; } }
   const k = (e.r / e.T.r) * e.scale, Wu = D.w * e.T.r * k;            // largeur du dessin, en unités du jeu
   const pxW = Math.max(16, Math.ceil((Wu * view.rs) / 8) * 8);         // taille affichée réelle (arrondie : cache)
-  const col = e.elite ? '#ffd23f' : e.cg;
-  const A = art(e.type, col, pxW);
+  const col = e.elite ? '#ffd23f' : D.headTint && e.data.head ? e.data.head.cg : e.cg; // anneaux : couleur de la tête
+  const A = art(type, col, pxW);
   if (!A) { load(D.src); return false; }
   const t = e.t, u = Wu / pxW;                                        // unités par pixel de la toile réduite
   const sk = A.k * A.out;                                             // pixels réduits par pixel du dessin (1024)
   const ox = D.c[0] * sk, oy = D.c[1] * sk;                           // centre de l'alien dans la toile réduite
   let rot = (D.aim ? (e.data.aim ?? Math.PI / 2) - Math.PI / 2 : D.upright ? 0 : e.face || 0) + (D.spin ? t * D.spin : 0) + (D.wobble ? Math.sin(t * 2.3 + e.seed) * D.wobble : 0);
+  if (D.shake) rot += D.shake(e) * Math.sin(t * 70);
+  // dessin de profil (tête du Ver) : retourné quand il change de sens, pour garder le crâne vers le haut de l'écran
+  if (D.flipSide) { const s = Math.sin(e.face || 0); if (s < -0.25) e.data.flip = true; else if (s > 0.25) e.data.flip = false; }
   const c = ctx;
   // Fouisseur : le trou, puis l'alien qui en sort
   let pop = 1;
@@ -176,7 +187,8 @@ export function drawAlienImage(e, g) {
   }
   const br = D.pulse ? 1 + 0.04 * Math.sin(t * 5 + e.seed) : 1;
   const ch = D.chomp ? Math.pow(Math.abs(Math.sin(t * 4 + e.seed)), 6) * 0.08 : 0; // « gloups »
-  setRTS(e.x, e.y, rot, u * pop * br * (1 + ch), u * pop * br * (1 - ch));
+  if (D.rot0 || e.data.flip) { setRTS(e.x, e.y, rot, 1, 1); if (D.flipSide && e.data.flip) c.scale(-1, 1); c.rotate(D.rot0 || 0); c.scale(u * pop * br * (1 + ch), u * pop * br * (1 - ch)); }
+  else setRTS(e.x, e.y, rot, u * pop * br * (1 + ch), u * pop * br * (1 - ch));
   // recul au tir (Canon lourd) : toute la tourelle repart en arrière, à l'opposé du canon
   if (D.recoil && e.data.kick !== undefined) { const kt = (t - e.data.kick) / 0.16; if (kt >= 0 && kt < 1) c.translate(0, -D.recoil * sk * (1 - kt) * (1 - kt)); }
   c.globalAlpha = e.alpha;

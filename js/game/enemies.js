@@ -435,9 +435,10 @@ def('serpent', {
   init(e, g) {
     e.data.hist = [];
     e.data.segs = [];
-    for (let i = 1; i <= 9; i++) {
+    // créés de la queue vers la tête : la tête est tracée par-dessus, chaque anneau recouvre celui de derrière
+    for (let i = 9; i >= 1; i--) {
       const s = g.addEnemy('serpentSeg', e.x, e.y - i * 15, { k: 'none' }, { primary: true });
-      s.data.head = e; s.data.idx = i; e.data.segs.push(s);
+      s.data.head = e; s.data.idx = i; s.data.last = i === 9; e.data.segs.unshift(s);
     }
   },
   update(e, g, dt) {
