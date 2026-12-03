@@ -49,6 +49,23 @@ export const ALIEN_IMG = {
   tournoyeur: { src: 'assets/aliens/tournoyeur.png', glow: 'assets/aliens/tournoyeur-glow.png', c: [512, 512], span: [96, 960], w: 3.2, tint: true },
   // Fouisseur : boule blindée à griffes qui sort de son trou (au sol)
   fouisseur: { src: 'assets/aliens/fouisseur.png', glow: 'assets/aliens/fouisseur-glow.png', c: [512, 512], span: [78, 944], w: 2.6, tint: true, burrow: true, wobble: 0.08 },
+  // Raie : raie manta blindée (tête vers le bas, sens de la nage) ; les ailes battent lentement, la queue ondule
+  raie: {
+    src: 'assets/aliens/raie.png', glow: 'assets/aliens/raie-glow.png', c: [512, 590], span: [57, 966], w: 3.4, tint: true,
+    wings: [
+      { poly: [[440, 20], [570, 20], [570, 398], [440, 398]], pivot: [512, 400], side: 1, base: 0, amp: 0.12, sp: 2.6 },
+      { poly: [[0, 290], [432, 290], [432, 980], [0, 980]], pivot: [432, 600], flap: 0.24, sp: 3.6 },
+      { poly: [[1024, 290], [592, 290], [592, 980], [1024, 980]], pivot: [592, 600], flap: 0.24, sp: 3.6 },
+    ],
+  },
+  // Géode : géode de cristal posée au sol (lâche des cristaux) ; garde son bleu cristal
+  geode: { src: 'assets/aliens/geode.png', glow: 'assets/aliens/geode-glow.png', c: [512, 520], span: [143, 879], w: 2.5, tint: false, socket: true, pulse: true },
+  // Cuirassé : colosse blindé ; tant que son armure tient, un bouclier l'entoure, puis ses néons grésillent
+  cuirasse: { src: 'assets/aliens/cuirasse.png', glow: 'assets/aliens/cuirasse-glow.png', c: [512, 480], span: [48, 976], w: 3.3, tint: true, armor: true, wobble: 0.05 },
+  // Spectre : casque fantôme au cœur lumineux ; ses voiles ondoient (il apparaît et disparaît, géré par le jeu)
+  spectre: { src: 'assets/aliens/spectre.png', glow: 'assets/aliens/spectre-glow.png', c: [512, 420], span: [302, 721], w: 2.2, tint: true, wave: [540, 34, 4.2, 875] },
+  // Spore : bulle de spores dans son anneau ; elle éclate en orbes si on la frôle
+  spore: { src: 'assets/aliens/spore.png', glow: 'assets/aliens/spore-glow.png', c: [508, 502], span: [68, 949], w: 2.6, tint: true, pulse: true, spin: 0.35 },
 };
 export const hasAlienImage = (type) => !!ALIEN_IMG[type];
 
@@ -139,20 +156,55 @@ export function drawAlienImage(e, g) {
   const ch = D.chomp ? Math.pow(Math.abs(Math.sin(t * 4 + e.seed)), 6) * 0.08 : 0; // « gloups »
   setRTS(e.x, e.y, rot, u * pop * br * (1 + ch), u * pop * br * (1 - ch));
   c.globalAlpha = e.alpha;
-  // ailes derrière le corps, qui battent vite autour de leur attache
+  // ailes derrière le corps : battement autour de l'attache (insectes), repli vers le corps (raie), glissement (carapaces)
   for (const W of A.wings) {
-    if (W.w.slide) { const dx = W.w.side * W.w.slide * sk * (0.5 + 0.5 * Math.sin(t * (W.w.sp || 3) + e.seed)); c.drawImage(W.c, -ox + dx, -oy); continue; }
-    const px = W.w.pivot[0] * sk - ox, py = W.w.pivot[1] * sk - oy;
-    const a = W.w.side * (0.1 + 0.13 * Math.sin(t * 38 + e.seed * 3));
-    c.save(); c.translate(px, py); c.rotate(a); c.translate(-px, -py); c.drawImage(W.c, -ox, -oy); c.restore();
+    const w = W.w;
+    if (w.slide) { const dx = w.side * w.slide * sk * (0.5 + 0.5 * Math.sin(t * (w.sp || 3) + e.seed)); c.drawImage(W.c, -ox + dx, -oy); continue; }
+    const px = w.pivot[0] * sk - ox, py = w.pivot[1] * sk - oy;
+    c.save(); c.translate(px, py);
+    if (w.flap) c.scale(1 - w.flap * (0.5 - 0.5 * Math.cos(t * w.sp + e.seed)), 1);
+    else c.rotate(w.side * ((w.base ?? 0.1) + (w.amp ?? 0.13) * Math.sin(t * (w.sp ?? 38) + e.seed * 3)));
+    c.translate(-px, -py); c.drawImage(W.c, -ox, -oy); c.restore();
   }
-  c.drawImage(A.body, -ox, -oy);
-  // néons qui respirent
+  const wv = D.wave && [D.wave[0] * sk, D.wave[1] * sk, D.wave[2], D.wave[3] * sk];
+  const put = (im) => (wv ? waved(c, im, ox, oy, wv, t + e.seed) : c.drawImage(im, -ox, -oy));
+  put(A.body);
+  // néons qui respirent (Cuirassé : ils grésillent une fois l'armure brisée)
+  let ga = 0.45 + 0.3 * Math.sin(t * 4 + e.seed) + (e.elite ? 0.25 : 0);
+  if (D.armor && e.armorMax && e.armor <= 0) ga *= Math.sin(t * 31 + e.seed) > -0.2 ? 0.75 : 0.15;
   c.globalCompositeOperation = 'lighter';
-  c.globalAlpha = e.alpha * (0.45 + 0.3 * Math.sin(t * 4 + e.seed) + (e.elite ? 0.25 : 0));
-  c.drawImage(A.glow, -ox, -oy);
+  c.globalAlpha = e.alpha * ga;
+  put(A.glow);
   if (e.flash > 0) { c.globalAlpha = Math.min(0.8, e.flash * 8) * e.alpha; c.drawImage(A.flash, -ox, -oy); }
   c.globalCompositeOperation = 'source-over';
+  if (D.armor && e.armor > 0 && e.armorMax) shield(c, e, Wu / e.scale, t);
   c.globalAlpha = 1;
   return true;
+}
+
+// voiles qui ondoient : le bas du dessin est tracé en fines bandes décalées (wv = [début, amplitude, vitesse, fin] en pixels réduits)
+function waved(c, im, ox, oy, wv, t) {
+  const [y0, amp, sp, y1] = wv, H = im.height, n = Math.max(4, Math.min(16, Math.round((y1 - y0) / 3))), h = (y1 - y0) / n;
+  c.drawImage(im, 0, 0, im.width, y0, -ox, -oy, im.width, y0);
+  for (let i = 0; i < n; i++) {
+    const ys = y0 + i * h, f = (i + 0.5) / n, hh = i === n - 1 ? H - ys : h + 0.6;
+    if (hh <= 0) break;
+    c.drawImage(im, 0, ys, im.width, hh, -ox + amp * f * Math.sin(t * sp - f * 3.4), -oy + ys, im.width, hh);
+  }
+}
+
+// bouclier d'armure (Cuirassé) : coque d'énergie qui faiblit avec l'armure, reflet qui tourne
+function shield(c, e, wu, t) {
+  const k = Math.max(0, Math.min(1, e.armor / e.armorMax)), rx = wu * 0.52, ry = wu * 0.47, col = e.elite ? '#ffd23f' : e.cg;
+  setRTS(e.x, e.y, 0, e.scale, e.scale);
+  c.globalAlpha = e.alpha;
+  const gr = c.createRadialGradient(0, 0, ry * 0.6, 0, 0, rx);
+  gr.addColorStop(0, rgba(col, 0)); gr.addColorStop(0.85, rgba(col, 0.04 + 0.08 * k)); gr.addColorStop(1, rgba(col, 0.12 + 0.18 * k));
+  c.fillStyle = gr; c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, TAU); c.fill();
+  c.strokeStyle = rgba(col, 0.2 + 0.35 * k); c.lineWidth = 0.8 + 0.8 * k; c.stroke();
+  const a = t * 1.7 + e.seed;
+  c.globalCompositeOperation = 'lighter';
+  c.strokeStyle = rgba('#ffffff', 0.2 + 0.4 * k); c.lineWidth = 1.4;
+  c.beginPath(); c.ellipse(0, 0, rx, ry, 0, a, a + 0.8); c.stroke();
+  c.globalCompositeOperation = 'source-over';
 }
