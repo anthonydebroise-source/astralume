@@ -94,6 +94,17 @@ export const ALIEN_IMG = {
   serpentQueue: { src: 'assets/aliens/serpent-queue.png', glow: 'assets/aliens/serpent-queue-glow.png', c: [905, 425], span: [692, 982], w: 2.7, tint: true, headTint: true, rot0: 2.42 },
   // Faux-Trésor : coffre qui tombe comme un butin, tremble, puis s'ouvre sur le monstre qui claque des mâchoires
   mimique: { src: 'assets/aliens/mimique.png', glow: 'assets/aliens/mimique-glow.png', c: [512, 440], span: [279, 743], w: 2.6, tint: true, chomp: true, alt: (e) => (e.data.st === 'hide' || (e.data.st === 'reveal' && e.data.rt < 0.2) ? 'mimiqueCoffre' : null) },
+  // Mortier : plate-forme d'artillerie ; elle s'écrase et son canon flamboie à chaque obus lancé
+  mortier: { src: 'assets/aliens/mortier.png', glow: 'assets/aliens/mortier-glow.png', c: [510, 520], span: [266, 755], w: 2.8, tint: true, squash: (e) => e.data.rec || 0 },
+  // Pondeuse : scarabée aux sacs d'œufs ; 4 ailes qui vrombissent, elle se contracte quand elle pond une larve
+  pondeuse: {
+    src: 'assets/aliens/pondeuse.png', glow: 'assets/aliens/pondeuse-glow.png', c: [512, 470], span: [33, 990], w: 3.6, tint: true, keepHue: [28, 72], pulse: true,
+    squash: (e) => Math.max(0, ((e.data.cd ?? 0) - 2.1) / 0.3),
+    wings: [
+      { poly: [[20, 140], [120, 150], [230, 205], [300, 262], [335, 300], [318, 350], [290, 400], [268, 440], [256, 500], [258, 570], [200, 578], [110, 525], [100, 470], [60, 300]], pivot: [310, 380], side: -1, amp: 0.1, sp: 30 },
+      { poly: M([[20, 140], [120, 150], [230, 205], [300, 262], [335, 300], [318, 350], [290, 400], [268, 440], [256, 500], [258, 570], [200, 578], [110, 525], [100, 470], [60, 300]], 512), pivot: [714, 380], side: 1, amp: 0.1, sp: 30 },
+    ],
+  },
   mimiqueCoffre: { src: 'assets/aliens/mimique-coffre.png', glow: 'assets/aliens/mimique-coffre-glow.png', c: [512, 440], span: [279, 743], w: 2.6, tint: true, wobble: 0.1, shake: (e) => (e.data.st === 'reveal' ? 0.22 : 0) },
 };
 export const hasAlienImage = (type) => !!ALIEN_IMG[type];
@@ -116,10 +127,26 @@ function shrink(src, w, h) {
   const c = cvs(w, h), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(s, 0, 0, c.width, c.height);
   return c;
 }
-function tinted(im, col) {
+function tinted(im, col, keep) {
   const c = cvs(im.naturalWidth || im.width, im.naturalHeight || im.height), g = c.getContext('2d');
   g.drawImage(im, 0, 0);
-  if (col) { g.globalCompositeOperation = 'hue'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'destination-in'; g.drawImage(im, 0, 0); }
+  if (!col) return c;
+  const src = keep ? g.getImageData(0, 0, c.width, c.height).data : null;
+  g.globalCompositeOperation = 'hue'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'destination-in'; g.drawImage(im, 0, 0);
+  g.globalCompositeOperation = 'source-over';
+  // couleurs protégées (œil jaune, circuits dorés de la Pondeuse) : on reprend le pixel d'origine
+  if (keep) {
+    const out = g.getImageData(0, 0, c.width, c.height), d = out.data, [lo, hi] = keep;
+    for (let i = 0; i < d.length; i += 4) {
+      if (src[i + 3] < 8) continue;
+      const r = src[i], gg = src[i + 1], b = src[i + 2], mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), ch = mx - mn;
+      if (ch < 40) continue;
+      let h = mx === r ? ((gg - b) / ch) % 6 : mx === gg ? (b - r) / ch + 2 : (r - gg) / ch + 4;
+      h = (h * 60 + 360) % 360;
+      if (h >= lo && h <= hi) { d[i] = r; d[i + 1] = gg; d[i + 2] = b; }
+    }
+    g.putImageData(out, 0, 0);
+  }
   return c;
 }
 function polyPath(g, pts, k) { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x * k, y * k) : g.moveTo(x * k, y * k))); g.closePath(); }
@@ -131,7 +158,7 @@ function art(type, col, pxW) {
   const im = load(D.src), gl = load(D.glow);
   if (!im || !gl) return null;
   const k = im.naturalWidth / 1024;                         // le dessin peut être fourni réduit
-  const full = tinted(im, D.tint ? col : null), glowT = tinted(gl, D.tint ? col : null);
+  const full = tinted(im, D.tint ? col : null, D.keepHue), glowT = tinted(gl, D.tint ? col : null, D.keepHue);
   const out = pxW / ((D.span[1] - D.span[0]) * k);          // pixels affichés par pixel source
   const W = Math.round(full.width * out), H = Math.round(full.height * out);
   // ailes : découpées et retirées du corps
@@ -187,8 +214,10 @@ export function drawAlienImage(e, g) {
   }
   const br = D.pulse ? 1 + 0.04 * Math.sin(t * 5 + e.seed) : 1;
   const ch = D.chomp ? Math.pow(Math.abs(Math.sin(t * 4 + e.seed)), 6) * 0.08 : 0; // « gloups »
-  if (D.rot0 || e.data.flip) { setRTS(e.x, e.y, rot, 1, 1); if (D.flipSide && e.data.flip) c.scale(-1, 1); c.rotate(D.rot0 || 0); c.scale(u * pop * br * (1 + ch), u * pop * br * (1 - ch)); }
-  else setRTS(e.x, e.y, rot, u * pop * br * (1 + ch), u * pop * br * (1 - ch));
+  const sq = D.squash ? Math.min(1, D.squash(e)) : 0;                 // contraction au tir / à la ponte
+  const su = u * pop * br * (1 + ch + 0.05 * sq), sv = u * pop * br * (1 - ch - 0.09 * sq);
+  if (D.rot0 || e.data.flip) { setRTS(e.x, e.y, rot, 1, 1); if (D.flipSide && e.data.flip) c.scale(-1, 1); c.rotate(D.rot0 || 0); c.scale(su, sv); }
+  else setRTS(e.x, e.y, rot, su, sv);
   // recul au tir (Canon lourd) : toute la tourelle repart en arrière, à l'opposé du canon
   if (D.recoil && e.data.kick !== undefined) { const kt = (t - e.data.kick) / 0.16; if (kt >= 0 && kt < 1) c.translate(0, -D.recoil * sk * (1 - kt) * (1 - kt)); }
   c.globalAlpha = e.alpha;
@@ -206,7 +235,7 @@ export function drawAlienImage(e, g) {
   const put = (im) => (wv ? waved(c, im, ox, oy, wv, t + e.seed) : c.drawImage(im, -ox, -oy));
   put(A.body);
   // néons qui respirent (Cuirassé : ils grésillent une fois l'armure brisée)
-  let ga = 0.45 + 0.3 * Math.sin(t * 4 + e.seed) + (e.elite ? 0.25 : 0);
+  let ga = 0.45 + 0.3 * Math.sin(t * 4 + e.seed) + (e.elite ? 0.25 : 0) + 0.6 * sq;
   if (D.armor && e.armorMax && e.armor <= 0) ga *= Math.sin(t * 31 + e.seed) > -0.2 ? 0.75 : 0.15;
   c.globalCompositeOperation = 'lighter';
   c.globalAlpha = e.alpha * ga;
