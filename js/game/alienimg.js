@@ -10,6 +10,37 @@ import { ctx, view, setRTS } from '../engine/renderer.js';
 import { TAU, rgba } from '../engine/math.js';
 
 const M = (pts, cx) => pts.map(([x, y]) => [2 * cx - x, y]);
+// Rampeur : 4 pattes à gauche (découpées), copiées en miroir à droite ; une patte sur deux en avance (marche alternée)
+function legs() {
+  const L = [
+    [[[150, 215], [345, 215], [365, 250], [358, 300], [360, 345], [365, 380], [300, 382], [150, 372]], [356, 360]],
+    [[[140, 378], [365, 378], [352, 400], [350, 470], [372, 505], [368, 528], [300, 530], [240, 538], [200, 548], [140, 556]], [362, 490]],
+    [[[140, 556], [200, 548], [240, 538], [300, 530], [368, 528], [372, 560], [378, 600], [385, 650], [390, 665], [330, 672], [265, 680], [215, 720], [140, 735]], [375, 610]],
+    [[[140, 735], [215, 720], [265, 680], [330, 672], [390, 665], [432, 684], [440, 722], [400, 760], [350, 800], [345, 900], [140, 900]], [430, 705]],
+  ];
+  return L.flatMap(([poly, [px, py]], i) => {
+    const o = { side: 1, base: 0, amp: 0.12, sp: 12, ph: i % 2 ? Math.PI : 0 };
+    return [{ ...o, poly, pivot: [px, py] }, { ...o, poly: M(poly, 512), pivot: [1024 - px, py] }];
+  });
+}
+// Lanceur : pince du coin haut-gauche (lame du haut + lame de gauche), recopiée en miroir sur les 4 coins
+function pincers() {
+  const UB = [[205, 185], [300, 192], [400, 238], [400, 262], [372, 278], [340, 270], [300, 252], [262, 238], [232, 222], [210, 205]];
+  const VB = [[188, 212], [218, 212], [240, 255], [258, 285], [266, 320], [290, 345], [302, 372], [292, 396], [255, 396], [225, 360], [200, 300], [186, 250]];
+  const out = [];
+  for (const [fx, fy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+    const tp = ([x, y]) => [fx ? 1024 - x : x, fy ? 1014 - y : y], s = fx ^ fy ? -1 : 1;
+    const o = { base: 0, amp: 0.05, sp: 3, open: 0.38 };
+    out.push({ ...o, poly: UB.map(tp), pivot: tp([362, 266]), side: s }, { ...o, poly: VB.map(tp), pivot: tp([272, 360]), side: -s });
+  }
+  return out;
+}
+// ouverture des pinces : pendant la charge (1 s), tenue pendant le tir du laser, puis refermeture
+function lanceurOpen(e) {
+  const c = e.data.charge;
+  if (c === undefined) return 0;
+  return c > 0 ? Math.min(1, (1 - c) * 4) : Math.max(0, Math.min(1, (c + 0.85) / 0.3));
+}
 export const ALIEN_IMG = {
   // Bulle à pièces : boule dorée bourrée de pièces (pas de teinte : l'or reste or)
   bulle: { src: 'assets/aliens/bulle.png', glow: 'assets/aliens/bulle-glow.png', c: [512, 509], span: [44, 980], w: 2.4, tint: false, spin: 0.5, pulse: true },
@@ -118,6 +149,12 @@ export const ALIEN_IMG = {
   // Larve : bébé de la Pondeuse et du Nid ; tête vers le bas, la queue ondule pendant qu'elle fonce sur le joueur
   larve: { src: 'assets/aliens/larve.png', glow: 'assets/aliens/larve-glow.png', c: [512, 600], span: [329, 694], w: 1.9, tint: true, keepHue: [28, 72], wave: [140, 30, 11, 880, true] },
   mimiqueCoffre: { src: 'assets/aliens/mimique-coffre.png', glow: 'assets/aliens/mimique-coffre-glow.png', c: [512, 440], span: [279, 743], w: 2.6, tint: true, wobble: 0.1, shake: (e) => (e.data.st === 'reveal' ? 0.22 : 0) },
+  // Émetteur IEM : la couronne à pointes et ses éclairs tournent avec ses salves, l'œil rouge reste fixe au centre
+  emetteur: { src: 'assets/aliens/emetteur.png', glow: 'assets/aliens/emetteur-glow.png', c: [512, 511], span: [94, 929], w: 3.4, tint: true, keepIn: [512, 512, 95], upright: true, core: [512, 512, 242], turn: (e) => (e.data.a || 0) * 0.6, crackle: true },
+  // Rampeur : araignée blindée au sol, tête dans le sens de la marche, 8 pattes qui avancent en alternance
+  rampeur: { src: 'assets/aliens/rampeur.png', glow: 'assets/aliens/rampeur-glow.png', c: [512, 510], span: [153, 869], w: 3.0, tint: true, keepHue: [28, 72], wings: legs() },
+  // Lanceur : sphère à cœur d'énergie ; les 4 pinces s'ouvrent et le cœur blanchit pendant qu'il charge son laser
+  lanceur: { src: 'assets/aliens/lanceur.png', glow: 'assets/aliens/lanceur-glow.png', c: [512, 507], span: [198, 825], w: 2.9, tint: true, keepHue: [28, 72], upright: true, wings: pincers(), open: lanceurOpen, hot: lanceurOpen, spark: [512, 507, 115] },
 };
 export const hasAlienImage = (type) => !!ALIEN_IMG[type];
 
@@ -139,13 +176,15 @@ function shrink(src, w, h) {
   const c = cvs(w, h), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(s, 0, 0, c.width, c.height);
   return c;
 }
-function tinted(im, col, keep) {
+function tinted(im, col, keep, keepIn) {
   const c = cvs(im.naturalWidth || im.width, im.naturalHeight || im.height), g = c.getContext('2d');
   g.drawImage(im, 0, 0);
   if (!col) return c;
   const src = keep ? g.getImageData(0, 0, c.width, c.height).data : null;
   g.globalCompositeOperation = 'hue'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'destination-in'; g.drawImage(im, 0, 0);
   g.globalCompositeOperation = 'source-over';
+  // zone protégée (œil rouge de l'Émetteur) : disque recopié tel quel
+  if (keepIn) { const s = c.width / 1024; g.save(); g.beginPath(); g.arc(keepIn[0] * s, keepIn[1] * s, keepIn[2] * s, 0, TAU); g.clip(); g.clearRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0); g.restore(); }
   // couleurs protégées (œil jaune, circuits dorés de la Pondeuse) : on reprend le pixel d'origine
   if (keep) {
     const out = g.getImageData(0, 0, c.width, c.height), d = out.data, [lo, hi] = keep;
@@ -170,7 +209,7 @@ function art(type, col, pxW) {
   const im = load(D.src), gl = load(D.glow);
   if (!im || !gl) return null;
   const k = im.naturalWidth / 1024;                         // le dessin peut être fourni réduit
-  const full = tinted(im, D.tint ? col : null, D.keepHue), glowT = tinted(gl, D.tint ? col : null, D.keepHue);
+  const full = tinted(im, D.tint ? col : null, D.keepHue, D.keepIn), glowT = tinted(gl, D.tint ? col : null, D.keepHue, D.keepIn);
   const out = pxW / ((D.span[1] - D.span[0]) * k);          // pixels affichés par pixel source
   const W = Math.round(full.width * out), H = Math.round(full.height * out);
   // ailes : découpées et retirées du corps
@@ -183,7 +222,10 @@ function art(type, col, pxW) {
   if (D.wings) { body = cvs(full.width, full.height); const g = body.getContext('2d'); g.drawImage(full, 0, 0); g.globalCompositeOperation = 'destination-out'; for (const w of D.wings) { polyPath(g, w.poly, k); g.fill(); } }
   const flash = cvs(full.width, full.height), fg = flash.getContext('2d');
   fg.drawImage(im, 0, 0); fg.globalCompositeOperation = 'source-in'; fg.fillStyle = '#ffffff'; fg.fillRect(0, 0, flash.width, flash.height);
-  A = { D, k, out, body: shrink(body, W, H), glow: shrink(glowT, W, H), flash: shrink(flash, W, H), wings, W, H };
+  // cœur fixe (Émetteur) : disque central qui ne tourne pas avec le reste
+  let core = null;
+  if (D.core) { const cc = cvs(full.width, full.height), g = cc.getContext('2d'); g.beginPath(); g.arc(D.core[0] * k, D.core[1] * k, D.core[2] * k, 0, TAU); g.clip(); g.drawImage(full, 0, 0); core = shrink(cc, W, H); }
+  A = { D, k, out, body: shrink(body, W, H), glow: shrink(glowT, W, H), flash: shrink(flash, W, H), wings, core, W, H };
   if (cache.size > 120) cache.clear();
   cache.set(key, A);
   return A;
@@ -216,7 +258,8 @@ function drawOne(e, type, D, zoom) {
   const t = e.t, u = Wu / pxW;                                        // unités par pixel de la toile réduite
   const sk = A.k * A.out;                                             // pixels réduits par pixel du dessin (1024)
   const ox = D.c[0] * sk, oy = D.c[1] * sk;                           // centre de l'alien dans la toile réduite
-  let rot = (D.aim ? (e.data.aim ?? Math.PI / 2) - Math.PI / 2 : D.upright ? 0 : e.face || 0) + (D.spin ? t * D.spin : 0) + (D.wobble ? Math.sin(t * 2.3 + e.seed) * D.wobble : 0);
+  const spinA = (D.spin ? t * D.spin : 0) + (D.turn ? D.turn(e) : 0);   // rotation propre (le cœur fixe tourne à l'envers pour rester droit)
+  let rot = (D.aim ? (e.data.aim ?? Math.PI / 2) - Math.PI / 2 : D.upright ? 0 : e.face || 0) + spinA + (D.wobble ? Math.sin(t * 2.3 + e.seed) * D.wobble : 0);
   if (D.shake) rot += D.shake(e) * Math.sin(t * 70);
   // dessin de profil (tête du Ver) : retourné quand il change de sens, pour garder le crâne vers le haut de l'écran
   if (D.flipSide) { const s = Math.sin(e.face || 0); if (s < -0.25) e.data.flip = true; else if (s > 0.25) e.data.flip = false; }
@@ -247,24 +290,37 @@ function drawOne(e, type, D, zoom) {
   if (D.recoil && e.data.kick !== undefined) { const kt = (t - e.data.kick) / 0.16; if (kt >= 0 && kt < 1) c.translate(0, -D.recoil * sk * (1 - kt) * (1 - kt)); }
   c.globalAlpha = e.alpha;
   // ailes derrière le corps : battement autour de l'attache (insectes), repli vers le corps (raie), glissement (carapaces)
+  // ph = décalage de phase (pattes du Rampeur), open = ouverture commandée par l'alien (pinces du Lanceur)
+  const op = D.open ? Math.max(0, Math.min(1, D.open(e))) : 0;
   for (const W of A.wings) {
     const w = W.w;
     if (w.slide) { const dx = w.side * w.slide * sk * (0.5 + 0.5 * Math.sin(t * (w.sp || 3) + e.seed)); c.drawImage(W.c, -ox + dx, -oy); continue; }
     const px = w.pivot[0] * sk - ox, py = w.pivot[1] * sk - oy;
     c.save(); c.translate(px, py);
     if (w.flap) c.scale(1 - w.flap * (0.5 - 0.5 * Math.cos(t * w.sp + e.seed)), 1);
-    else c.rotate(w.side * ((w.base ?? 0.1) + (w.amp ?? 0.13) * Math.sin(t * (w.sp ?? 38) + e.seed * 3)));
+    else c.rotate(w.side * ((w.base ?? 0.1) + (w.amp ?? 0.13) * Math.sin(t * (w.sp ?? 38) + e.seed * 3 + (w.ph || 0)) + (w.open || 0) * op));
     c.translate(-px, -py); c.drawImage(W.c, -ox, -oy); c.restore();
   }
   const wv = D.wave && [D.wave[0] * sk, D.wave[1] * sk, D.wave[2], D.wave[3] * sk, D.wave[4]];
   const put = (im) => (wv ? waved(c, im, ox, oy, wv, t + e.seed) : c.drawImage(im, -ox, -oy));
   put(A.body);
+  if (A.core) { const px = D.core[0] * sk - ox, py = D.core[1] * sk - oy; c.save(); c.translate(px, py); c.rotate(-spinA); c.translate(-px, -py); c.drawImage(A.core, -ox, -oy); c.restore(); }
   // néons qui respirent (Cuirassé : ils grésillent une fois l'armure brisée)
   let ga = 0.45 + 0.3 * Math.sin(t * 4 + e.seed) + (e.elite ? 0.25 : 0) + 0.6 * sq;
   if (D.armor && e.armorMax && e.armor <= 0) ga *= Math.sin(t * 31 + e.seed) > -0.2 ? 0.75 : 0.15;
+  const hot = D.hot ? Math.max(0, Math.min(1, D.hot(e))) : 0;          // charge (Lanceur) : néons à fond
+  ga += 0.9 * hot;
+  if (D.crackle) ga += 0.7 * Math.max(0, Math.sin(t * 7.3 + e.seed) * Math.sin(t * 31)); // éclairs qui crépitent
   c.globalCompositeOperation = 'lighter';
   c.globalAlpha = e.alpha * ga;
   put(A.glow);
+  // cœur qui blanchit pendant la charge
+  if (hot > 0 && D.spark) {
+    const X = D.spark[0] * sk - ox, Y = D.spark[1] * sk - oy, R = D.spark[2] * sk * (0.8 + 0.5 * hot);
+    const gr = c.createRadialGradient(X, Y, 0, X, Y, R);
+    gr.addColorStop(0, rgba('#ffffff', 0.95 * hot)); gr.addColorStop(0.35, rgba(col, 0.6 * hot)); gr.addColorStop(1, rgba(col, 0));
+    c.globalAlpha = e.alpha; c.fillStyle = gr; c.beginPath(); c.arc(X, Y, R, 0, TAU); c.fill();
+  }
   if (e.flash > 0) { c.globalAlpha = Math.min(0.8, e.flash * 8) * e.alpha; c.drawImage(A.flash, -ox, -oy); }
   // téléportation (Phasme) : images décalées qui tremblent pendant qu'il disparaît et réapparaît
   if (D.glitch && e.alpha < 0.98) {

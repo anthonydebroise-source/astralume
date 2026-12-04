@@ -79,7 +79,8 @@ def('lanceur', {
     const charging = e.data.charge > 0;
     eye(c, 0, r * 0.05, r * 0.48, 0, 0.8, charging ? '#ffffff' : '#ff2a6a', 1);
   },
-  update(e, g, dt) { if (e.data.charge > 0) { e.data.charge -= dt; if (Math.random() < 0.6) fx.dot(e.x + rand(-6, 6), e.y + e.r, 0, 0, 0.2, 5, g.pal.bullet); } },
+  // charge : 1 → 0 pendant la visée, puis continue jusqu'à -0,85 (tir du laser puis repli des pinces du dessin)
+  update(e, g, dt) { const d = e.data; if (d.charge > -0.85) { d.charge -= dt; if (d.charge > 0 && Math.random() < 0.6) fx.dot(e.x + rand(-6, 6), e.y + e.r, 0, 0, 0.2, 5, g.pal.bullet); } },
   fire(e, g) {
     if (e.y > view.h * 0.55) return;
     const a = g.diff >= 1 && Math.random() < 0.5 ? angTo(e.x, e.y, g.player.x, g.player.y) : Math.PI / 2;
