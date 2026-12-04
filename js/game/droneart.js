@@ -3,6 +3,7 @@
 import { TAU, rgba, lighten, darken } from '../engine/math.js';
 import { Sculptor } from '../engine/sculpt.js';
 import { glow } from '../engine/sprites.js';
+import { drawDroneImage } from './droneimg.js';
 import { half, sides, circ, both, hgrad, vg, CARBON, STEEL, GOLD, hullPaint, wingPaint, carbon, trim, canopy, core, nozzle, leds, grooves } from './shipsculpt.js';
 
 const FR = 46, O = 23; // cadre 46 × 46 unités, origine au centre
@@ -115,6 +116,7 @@ const bloom = (c, s, a) => { if (!s.bloom) return; c.globalCompositeOperation = 
 
 // Dessin d'un drone au point courant (repère en unités). aim : angle de visée (tourelle).
 export function drawDroneSculpt(c, id, col, t, sc = 1, aim = -Math.PI / 2, ghost = false) {
+  if (drawDroneImage(c, id, t, sc, aim, col)) return; // drone peint (image fournie)
   let px = 4;
   try { const m = c.getTransform(); px = Math.hypot(m.a, m.b) * sc; } catch (_) { /* */ }
   const A = art(id, px * 1.05, col);

@@ -1,5 +1,5 @@
 // Service worker : met tout le jeu en cache pour jouer hors ligne
-const VERSION = 'astralfury-202612041636';
+const VERSION = 'astralfury-202612041649';
 const ASSETS = [
   "./",
   "assets/aliens/asteroide-glow.png",
@@ -100,6 +100,12 @@ const ASSETS = [
   "assets/bosses/seraph.png",
   "assets/bosses/wormchain-glow.png",
   "assets/bosses/wormchain.png",
+  "assets/drones/egide-glow.png",
+  "assets/drones/egide.png",
+  "assets/drones/glaneur-glow.png",
+  "assets/drones/glaneur.png",
+  "assets/drones/sentinelle-glow.png",
+  "assets/drones/sentinelle.png",
   "assets/menus/accueil.jpg",
   "assets/menus/couronne.jpg",
   "assets/menus/hangar.jpg",
@@ -192,6 +198,7 @@ const ASSETS = [
   "js/game/combo.js",
   "js/game/customdecor.js",
   "js/game/droneart.js",
+  "js/game/droneimg.js",
   "js/game/drones.js",
   "js/game/enemies.js",
   "js/game/enemies2.js",
