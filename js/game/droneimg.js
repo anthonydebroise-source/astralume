@@ -28,6 +28,16 @@ export const DRONE_IMG = {
   },
   // Égide : moyeu d'acier qui tient 3 plaques de bouclier ; le tout tourne, les plaques pulsent
   egide: { src: 'assets/drones/egide.png', glow: 'assets/drones/egide-glow.png', c: [512, 540], span: [120, 903], w: 42, spin: 1.2, pulse: true },
+  // Foreur : la mèche en spirale tourne (les rainures défilent le long du foret), 3 réacteurs
+  foreur: {
+    src: 'assets/drones/foreur.png', c: [512, 480], span: [253, 770], w: 25,
+    drill: { outer: [[512, 92], [545, 160], [580, 240], [610, 310], [622, 346], [402, 346], [414, 310], [444, 240], [479, 160]], inner: [[512, 120], [532, 166], [560, 240], [588, 306], [598, 338], [426, 338], [436, 306], [464, 240], [492, 166]], pitch: 38, sp: 5 },
+    flames: [[512, 832, 26], [385, 840, 15], [639, 840, 15]],
+  },
+  // Écho : hologramme lilas (image en lumière additive), il grésille et un balayage lumineux le parcourt
+  echo: { src: 'assets/drones/echo.png', c: [512, 500], span: [203, 820], w: 30, add: 0.7, holo: true, flames: [[462, 842, 13], [562, 842, 13]] },
+  // Lumen : soleil miniature (lumière additive) ; les 2 orbites tournent, le cœur tourbillonne et pulse
+  lumen: { src: 'assets/drones/lumen.png', c: [512, 512], span: [265, 760], w: 30, add: 1, spin: 0.9, core: { r: 128, spin: -0.6 } },
 };
 export const hasDroneImage = (id) => !!DRONE_IMG[id];
 
@@ -38,7 +48,7 @@ function load(src) {
   if (!im) { im = imgs[src] = new Image(); im.decoding = 'async'; im.src = src; }
   return im.complete && im.naturalWidth ? im : null;
 }
-for (const D of Object.values(DRONE_IMG)) { load(D.src); load(D.glow); }
+for (const D of Object.values(DRONE_IMG)) { load(D.src); if (D.glow) load(D.glow); }
 
 // ---------- Préparation (découpe des pièces + réduction à la taille d'affichage, en cache) ----------
 const cvs = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
@@ -55,18 +65,27 @@ function art(id, pxW) {
   const key = id + '|' + pxW;
   let A = cache.get(key);
   if (A) return A;
-  const D = DRONE_IMG[id], im = load(D.src), gl = load(D.glow);
-  if (!im || !gl) return null;
+  const D = DRONE_IMG[id], im = load(D.src), gl = D.glow ? load(D.glow) : null;
+  if (!im || (D.glow && !gl)) return null;
   const k = im.naturalWidth / 1024, out = pxW / ((D.span[1] - D.span[0]) * k);
   const W = Math.round(im.naturalWidth * out), H = Math.round(im.naturalHeight * out);
   const cut = [...(D.turret ? [D.turret.poly] : []), ...(D.arms || []).map((a) => a.poly)];
   const body = cvs(im.naturalWidth, im.naturalHeight), bg = body.getContext('2d');
   bg.drawImage(im, 0, 0);
   if (cut.length) { bg.globalCompositeOperation = 'destination-out'; for (const p of cut) { poly(bg, p, k); bg.fill(); } }
+  // cœur à part (Lumen) : retiré des orbites, dessiné par-dessus avec sa propre rotation
+  let core = null;
+  if (D.core) {
+    // masque fondu (plein au centre, nul au bord) : cœur + orbites = image d'origine, sans couture quand le cœur tourne et pulse
+    const X = D.c[0] * k, Y = D.c[1] * k, R = D.core.r * k, fade = (g) => { const gr = g.createRadialGradient(X, Y, R * 0.7, X, Y, R * 1.25); gr.addColorStop(0, '#000'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, im.naturalWidth, im.naturalHeight); };
+    const cc = cvs(im.naturalWidth, im.naturalHeight), g = cc.getContext('2d'); g.drawImage(im, 0, 0); g.globalCompositeOperation = 'destination-in'; fade(g); core = shrink(cc, W, H);
+    bg.globalCompositeOperation = 'destination-out'; fade(bg);
+  }
   // fond du puits de la tourelle (visible quand elle pivote)
   if (D.turret) { const [fx, fy, fr] = D.turret.floor; bg.globalCompositeOperation = 'destination-over'; bg.fillStyle = '#1b1f2a'; bg.beginPath(); bg.arc(fx * k, fy * k, fr * k, 0, TAU); bg.fill(); }
   A = {
-    k, out, body: shrink(body, W, H), glow: shrink(gl, W, H),
+    k, out, body: shrink(body, W, H), glow: gl ? shrink(gl, W, H) : null, core,
+    drill: D.drill ? shrink(clipOf(im, D.drill.outer, k), W, H) : null,
     turret: D.turret ? shrink(clipOf(im, D.turret.poly, k), W, H) : null,
     arms: (D.arms || []).map((a) => ({ a, c: shrink(clipOf(im, a.poly, k), W, H) })),
   };
@@ -99,22 +118,48 @@ export function drawDroneImage(c, id, t, sc = 1, aim = -Math.PI / 2, col = '#fff
     c.globalCompositeOperation = 'source-over';
   }
   if (D.spin) c.rotate(t * D.spin);
+  // dessins « lumière » (Écho, Lumen) : ajoutés à l'écran comme un hologramme ; l'Écho grésille
+  let ka = D.add || 0;
+  if (D.holo) ka *= (0.85 + 0.15 * Math.sin(t * 23) * Math.sin(t * 7)) * (Math.sin(t * 3.1) > 0.96 ? 0.45 : 1);
+  else if (D.add) ka *= 0.88 + 0.12 * Math.sin(t * 6);
   // bras derrière le corps : ils se tendent à tour de rôle autour de leur attache
   for (const { a, c: im } of A.arms) {
     const px2 = a.pivot[0] * sk - ox, py2 = a.pivot[1] * sk - oy;
     c.save(); c.translate(px2, py2); c.rotate(0.14 * Math.sin(t * 4.5 + a.ph)); c.translate(-px2, -py2); c.drawImage(im, -ox, -oy); c.restore();
   }
+  if (ka) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = a0 * ka; }
   c.drawImage(A.body, -ox, -oy);
+  // cœur du Lumen : tourbillonne à contre-sens et pulse
+  if (A.core) {
+    const s = 1 + 0.07 * Math.sin(t * 6);
+    c.save(); c.rotate(t * (D.core.spin - (D.spin || 0))); c.scale(s, s); c.drawImage(A.core, -ox, -oy); c.restore();
+  }
+  // balayage lumineux de l'hologramme (Écho) : une bande plus claire descend le long du drone
+  if (D.holo) {
+    // bande douce : 6 tranches dont l'éclat monte puis redescend (pas de bord net)
+    const H = A.body.height, n = 6, sh = Math.max(1, H * 0.022), y0 = ((t * 0.75) % 1.4) / 1.2 * (H - n * sh);
+    if (y0 < H - n * sh) for (let i = 0; i < n; i++) { const sy = y0 + i * sh; c.globalAlpha = a0 * 0.5 * Math.sin(((i + 0.5) / n) * Math.PI); c.drawImage(A.body, 0, sy, A.body.width, sh, -ox, -oy + sy, A.body.width, sh); }
+  }
+  if (ka) { c.globalCompositeOperation = 'source-over'; c.globalAlpha = a0; }
+  // foret qui tourne : la texture de la mèche défile le long de son axe (une spirale qui tourne = une spirale qui avance)
+  if (A.drill) {
+    const P = D.drill.pitch * sk, d = ((t * D.drill.sp) % 1) * P;
+    c.save(); poly(c, D.drill.inner.map(([x, y]) => [x - D.c[0], y - D.c[1]]), sk); c.clip();
+    c.drawImage(A.drill, -ox, -oy + d); c.drawImage(A.drill, -ox, -oy + d - P);
+    c.restore();
+  }
   // tourelle qui suit la visée (aim = -π/2 : canons vers le haut)
   if (A.turret) {
     const px2 = D.turret.pivot[0] * sk - ox, py2 = D.turret.pivot[1] * sk - oy;
     c.save(); c.translate(px2, py2); c.rotate(aim + Math.PI / 2); c.translate(-px2, -py2); c.drawImage(A.turret, -ox, -oy); c.restore();
   }
   // néons qui respirent
-  c.globalCompositeOperation = 'lighter';
-  c.globalAlpha = a0 * (D.pulse ? 0.5 + 0.35 * Math.sin(t * 3.4) : 0.45 + 0.25 * Math.sin(t * 4));
-  c.drawImage(A.glow, -ox, -oy);
-  c.globalCompositeOperation = 'source-over';
+  if (A.glow) {
+    c.globalCompositeOperation = 'lighter';
+    c.globalAlpha = a0 * (D.pulse ? 0.5 + 0.35 * Math.sin(t * 3.4) : 0.45 + 0.25 * Math.sin(t * 4));
+    c.drawImage(A.glow, -ox, -oy);
+    c.globalCompositeOperation = 'source-over';
+  }
   c.globalAlpha = a0;
   c.restore();
   return true;
