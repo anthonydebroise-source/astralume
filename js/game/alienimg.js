@@ -105,6 +105,18 @@ export const ALIEN_IMG = {
       { poly: M([[20, 140], [120, 150], [230, 205], [300, 262], [335, 300], [318, 350], [290, 400], [268, 440], [256, 500], [258, 570], [200, 578], [110, 525], [100, 470], [60, 300]], 512), pivot: [714, 380], side: 1, amp: 0.1, sp: 30 },
     ],
   },
+  // Astéroïde : roche qui tourne (rotation donnée par le jeu) ; version riche couverte de cristaux cyan ; pas de teinte (vraie roche)
+  asteroide: { src: 'assets/aliens/asteroide.png', glow: 'assets/aliens/asteroide-glow.png', c: [512, 512], span: [198, 826], w: 2.1, tint: false, alt: (e) => (e.data.rich ? 'asteroideRiche' : null) },
+  asteroideRiche: { src: 'assets/aliens/asteroide-riche.png', glow: 'assets/aliens/asteroide-riche-glow.png', c: [512, 512], span: [198, 826], w: 2.1, tint: false },
+  // Fleur-canon : bouton blindé fermé, qui s'ouvre en étoile (fondu + pétales qui s'écartent) pour tirer sa couronne de pétales
+  fleurcanon: { src: 'assets/aliens/fleurcanon.png', glow: 'assets/aliens/fleurcanon-glow.png', c: [512, 512], span: [244, 780], w: 2.4, tint: true, socket: true, spin: 0.15, blend: { to: 'fleurcanonOuverte', k: (e) => e.data.open || 0 } },
+  fleurcanonOuverte: { src: 'assets/aliens/fleurcanon-ouverte.png', glow: 'assets/aliens/fleurcanon-ouverte-glow.png', c: [512, 512], span: [244, 780], w: 2.4, tint: true, spin: 0.15 },
+  // Nid : ruche au sol qui fait éclore des larves ; elle se contracte à chaque éclosion, rebords dorés conservés
+  nid: { src: 'assets/aliens/nid.png', glow: 'assets/aliens/nid-glow.png', c: [512, 507], span: [102, 922], w: 2.3, tint: true, keepHue: [28, 72], socket: true, pulse: true, squash: (e) => Math.max(0, ((e.data.cd ?? 0) - 2.3) / 0.3) },
+  // Canonnier : deux nacelles lance-missiles ; il se tasse et son cœur flamboie à chaque salve
+  canonnier: { src: 'assets/aliens/canonnier.png', glow: 'assets/aliens/canonnier-glow.png', c: [512, 480], span: [118, 905], w: 2.8, tint: true, squash: (e) => e.data.rec || 0 },
+  // Larve : bébé de la Pondeuse et du Nid ; tête vers le bas, la queue ondule pendant qu'elle fonce sur le joueur
+  larve: { src: 'assets/aliens/larve.png', glow: 'assets/aliens/larve-glow.png', c: [512, 600], span: [329, 694], w: 1.9, tint: true, keepHue: [28, 72], wave: [140, 30, 11, 880, true] },
   mimiqueCoffre: { src: 'assets/aliens/mimique-coffre.png', glow: 'assets/aliens/mimique-coffre-glow.png', c: [512, 440], span: [279, 743], w: 2.6, tint: true, wobble: 0.1, shake: (e) => (e.data.st === 'reveal' ? 0.22 : 0) },
 };
 export const hasAlienImage = (type) => !!ALIEN_IMG[type];
@@ -183,6 +195,19 @@ export function drawAlienImage(e, g) {
   let type = e.type, D = ALIEN_IMG[type];
   if (!D) return false;
   if (D.alt) { const a = D.alt(e); if (a && ALIEN_IMG[a]) { type = a; D = ALIEN_IMG[a]; } }
+  // deux dessins fondus l'un dans l'autre (Fleur-canon qui s'ouvre) : l'ouvert grandit pendant que le fermé s'efface
+  if (D.blend) {
+    const k = Math.max(0, Math.min(1, D.blend.k(e))), a0 = e.alpha, D2 = ALIEN_IMG[D.blend.to];
+    if (![D.src, D.glow, D2.src, D2.glow].every((src) => load(src))) return false;
+    if (k < 1) { e.alpha = a0 * (1 - k); drawOne(e, type, D, 1 - 0.12 * k); }
+    if (k > 0) { e.alpha = a0 * k; drawOne(e, D.blend.to, D2, 0.7 + 0.3 * k); }
+    e.alpha = a0;
+    return true;
+  }
+  return drawOne(e, type, D, 1);
+}
+
+function drawOne(e, type, D, zoom) {
   const k = (e.r / e.T.r) * e.scale, Wu = D.w * e.T.r * k;            // largeur du dessin, en unités du jeu
   const pxW = Math.max(16, Math.ceil((Wu * view.rs) / 8) * 8);         // taille affichée réelle (arrondie : cache)
   const col = e.elite ? '#ffd23f' : D.headTint && e.data.head ? e.data.head.cg : e.cg; // anneaux : couleur de la tête
@@ -215,7 +240,7 @@ export function drawAlienImage(e, g) {
   const br = D.pulse ? 1 + 0.04 * Math.sin(t * 5 + e.seed) : 1;
   const ch = D.chomp ? Math.pow(Math.abs(Math.sin(t * 4 + e.seed)), 6) * 0.08 : 0; // « gloups »
   const sq = D.squash ? Math.min(1, D.squash(e)) : 0;                 // contraction au tir / à la ponte
-  const su = u * pop * br * (1 + ch + 0.05 * sq), sv = u * pop * br * (1 - ch - 0.09 * sq);
+  const su = u * pop * br * zoom * (1 + ch + 0.05 * sq), sv = u * pop * br * zoom * (1 - ch - 0.09 * sq);
   if (D.rot0 || e.data.flip) { setRTS(e.x, e.y, rot, 1, 1); if (D.flipSide && e.data.flip) c.scale(-1, 1); c.rotate(D.rot0 || 0); c.scale(su, sv); }
   else setRTS(e.x, e.y, rot, su, sv);
   // recul au tir (Canon lourd) : toute la tourelle repart en arrière, à l'opposé du canon
@@ -231,7 +256,7 @@ export function drawAlienImage(e, g) {
     else c.rotate(w.side * ((w.base ?? 0.1) + (w.amp ?? 0.13) * Math.sin(t * (w.sp ?? 38) + e.seed * 3)));
     c.translate(-px, -py); c.drawImage(W.c, -ox, -oy); c.restore();
   }
-  const wv = D.wave && [D.wave[0] * sk, D.wave[1] * sk, D.wave[2], D.wave[3] * sk];
+  const wv = D.wave && [D.wave[0] * sk, D.wave[1] * sk, D.wave[2], D.wave[3] * sk, D.wave[4]];
   const put = (im) => (wv ? waved(c, im, ox, oy, wv, t + e.seed) : c.drawImage(im, -ox, -oy));
   put(A.body);
   // néons qui respirent (Cuirassé : ils grésillent une fois l'armure brisée)
@@ -255,10 +280,10 @@ export function drawAlienImage(e, g) {
 
 // voiles qui ondoient : le bas du dessin est tracé en fines bandes décalées (wv = [début, amplitude, vitesse, fin] en pixels réduits)
 function waved(c, im, ox, oy, wv, t) {
-  const [y0, amp, sp, y1] = wv, H = im.height, n = Math.max(4, Math.min(16, Math.round((y1 - y0) / 3))), h = (y1 - y0) / n;
+  const [y0, amp, sp, y1, rev] = wv, H = im.height, n = Math.max(4, Math.min(16, Math.round((y1 - y0) / 3))), h = (y1 - y0) / n;
   c.drawImage(im, 0, 0, im.width, y0, -ox, -oy, im.width, y0);
   for (let i = 0; i < n; i++) {
-    const ys = y0 + i * h, f = (i + 0.5) / n, hh = i === n - 1 ? H - ys : h + 0.6;
+    const ys = y0 + i * h, f = rev ? 1 - (i + 0.5) / n : (i + 0.5) / n, hh = i === n - 1 ? H - ys : h + 0.6;
     if (hh <= 0) break;
     c.drawImage(im, 0, ys, im.width, hh, -ox + amp * f * Math.sin(t * sp - f * 3.4), -oy + ys, im.width, hh);
   }

@@ -12,6 +12,7 @@ function def(id, o) { ENEMIES[id] = Object.assign({ id, hp: 10, r: 12, coins: 1,
 // Canonnier : lance des missiles à tête chercheuse (destructibles)
 def('canonnier', {
   name: 'Canonnier', hp: 15, r: 13, coins: 1.6, rate: 4.6,
+  update(e, g, dt) { e.data.rec = Math.max(0, (e.data.rec || 0) - dt * 3); },
   draw(c, e, t) {
     const r = e.r;
     for (const s of [-1, 1]) {
@@ -30,7 +31,7 @@ def('canonnier', {
     if (e.y > view.h * 0.6) return;
     const m = g.addEnemy('emissile', e.x + rand(-6, 6), e.y + e.r, { k: 'none' }, { child: true });
     if (m) { m.data.a = Math.PI / 2 + rand(-0.4, 0.4); m.hp = m.max = 2 + g.D.hp; }
-    sfx.missile();
+    e.data.rec = 1; sfx.missile();
   },
 });
 
