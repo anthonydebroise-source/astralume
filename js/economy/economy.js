@@ -51,9 +51,9 @@ export function shipUpCost(id, stat) {
   const s = S.ships[id]; if (!s) return null;
   const l = s[stat];
   if (l >= SHIP_MAX[stat]) return null;
-  if (stat === 'pw') return cleanCost({ coins: r10(120 * Math.pow(1.16, l)), parts: (l + 1) % 5 === 0 ? 3 + l : 0 });
-  if (stat === 'rt') return cleanCost({ coins: r10(220 * Math.pow(1.26, l)), parts: (l + 1) % 5 === 0 ? 5 + l : 0 });
-  return cleanCost({ coins: r10(180 * Math.pow(1.25, l)), crystals: 4 + l * 3 });
+  if (stat === 'pw') return cleanCost({ coins: r10(180 * Math.pow(1.18, l)), parts: (l + 1) % 5 === 0 ? 3 + l : 0 });
+  if (stat === 'rt') return cleanCost({ coins: r10(320 * Math.pow(1.27, l)), parts: (l + 1) % 5 === 0 ? 5 + l : 0 });
+  return cleanCost({ coins: r10(260 * Math.pow(1.26, l)), crystals: 6 + l * 4 });
 }
 export function upgradeShip(id, stat) {
   const c = shipUpCost(id, stat);
@@ -138,7 +138,7 @@ export function unlockDrone(id, free = false) {
 }
 export function droneUpCost(id) {
   const d = S.drones[id]; if (!d || d.lvl >= DRONE_MAX) return null;
-  return cleanCost({ coins: r10(300 * Math.pow(1.28, d.lvl - 1)), parts: d.lvl % 3 === 0 ? 2 + d.lvl : 0 });
+  return cleanCost({ coins: r10(450 * Math.pow(1.3, d.lvl - 1)), parts: d.lvl % 3 === 0 ? 2 + d.lvl : 0 });
 }
 export function upgradeDrone(id) {
   const c = droneUpCost(id);
@@ -199,14 +199,14 @@ export function powerRating(shipId = S.ship) {
   return Math.round(100 * p);
 }
 export function recommendedPower(L, diff) {
-  const p = 100 * (1 + 0.036 * (L - 1)) * [1, 1.45, 2.1][diff] * 0.72;
+  const q = L - 1, p = 100 * (1 + 0.058 * Math.min(q, 60) + 0.038 * Math.max(0, q - 60)) * [1, 1.45, 2.1][diff] * 0.62; // suit la résistance des aliens
   return Math.max(60, Math.round(p / 5) * 5);
 }
 
 // ---------- Pilote ----------
 export function xpNeeded(lvl) { return Math.round(100 + 45 * lvl + 4 * lvl * lvl); }
 export function pilotReward(lvl) {
-  const b = { coins: 150 + 60 * lvl, crystals: 5 + Math.floor(lvl / 2) };
+  const b = { coins: 120 + 45 * lvl, crystals: 3 + Math.floor(lvl / 3) };
   if (lvl % 5 === 0) b.chest = 'prism';
   if (lvl % 10 === 0) b.gems = 15;
   return b;
@@ -251,7 +251,7 @@ export function recordLevel(L, diff, stars) {
 export const STAR_STEP = 20;
 export function starMilestone(i) {
   const sc = 1 + i * 0.35;
-  const b = { coins: Math.round(800 * sc), crystals: Math.round(20 * sc) };
+  const b = { coins: Math.round(650 * sc), crystals: Math.round(12 * sc) };
   if (i % 3 === 2) b.chest = 'astral'; else b.chest = i % 2 ? 'prism' : 'neon';
   if (i % 5 === 4) b.gems = 15;
   return b;

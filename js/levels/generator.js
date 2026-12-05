@@ -105,11 +105,12 @@ export function buildLevel(L, diff) {
   const def = {
     ...info, diff, pal: W.pal, seed: hash32(L, 7),
     D: {
-      hp: (1 + 0.038 * prog) * P.hp * (info.trait === 'blindes' ? 1.35 : 1) * (info.trait === 'essaim' ? 0.7 : 1),
+      // résistance : montée plus raide sur les 60 premiers secteurs (les améliorations y arrivent vite), puis le rythme d'origine
+      hp: (1 + 0.058 * Math.min(prog, 60) + 0.038 * Math.max(0, prog - 60)) * P.hp * (info.trait === 'blindes' ? 1.35 : 1) * (info.trait === 'essaim' ? 0.7 : 1),
       fire: P.fire * (0.45 + 0.55 * Math.min(1, prog / 45)) * (L <= 2 ? 0.4 : 1),
       bspd: P.bspd * (1 + Math.min(0.3, prog * 0.0012)),
       dens: P.dens * (info.trait === 'essaim' ? 1.45 : 1),
-      loot: P.loot * (1 + 0.025 * prog) * (info.trait === 'blindes' ? 1.25 : 1) * (info.trait === 'tresor' ? 1.5 : 1) * (info.trait === 'nuit' ? 1.3 : 1),
+      loot: P.loot * (0.6 + 0.018 * prog) * (info.trait === 'blindes' ? 1.25 : 1) * (info.trait === 'tresor' ? 1.5 : 1) * (info.trait === 'nuit' ? 1.3 : 1),
       prog,
     },
     timeline: [],
@@ -191,9 +192,11 @@ function buildWaves(def, rng, forced, full) {
   tl.push({ t: 0.3, kind: 'banner' });
   tl.push({ t: 1.4, kind: 'radio', key: def.trait ? 'trait' : 'start' });
   const armadas = [], swarms = [], walls = [];
-  if (full && def.L >= 3) armadas.push(Math.floor(nW * 0.42));
-  if (full && def.L >= 12) armadas.push(Math.floor(nW * 0.8));
-  if (full && prog > 120 && rng.chance(0.5)) armadas.push(Math.floor(nW * 0.2));
+  // Bastions / armadas : grands blocs d'aliens statiques (plus nombreux qu'avant : 1 dès le secteur 2, jusqu'à 4 par niveau)
+  if (full && def.L >= 2) armadas.push(Math.floor(nW * 0.42));
+  if (full && def.L >= 6) armadas.push(Math.floor(nW * 0.8));
+  if (full && def.L >= 14) armadas.push(Math.floor(nW * 0.2));
+  if (full && prog > 60 && rng.chance(0.6)) armadas.push(Math.floor(nW * 0.62));
   if (full && def.L >= 5) swarms.push(Math.floor(nW * 0.62));
   if (full && prog > 50 && rng.chance(0.5)) swarms.push(Math.floor(nW * 0.3));
   if (full && def.L >= 8 && rng.chance(0.55)) walls.push(Math.floor(nW * 0.55) === swarms[0] ? Math.floor(nW * 0.7) : Math.floor(nW * 0.55));
@@ -236,12 +239,16 @@ function buildWaves(def, rng, forced, full) {
     if (armadas.includes(w)) {
       const front = smalls.length ? rng.pick(smalls) : 'globule';
       const front2 = smalls.length > 1 ? rng.pick(smalls.filter((x) => x !== front)) : front;
-      const rows = def.L < 12 ? 3 : prog > 140 ? 5 : 4;
-      const cols = prog > 100 ? 7 : 6;
+      const rows = def.L < 6 ? 3 : def.L < 14 ? rng.int(3, 4) : prog > 100 ? 5 : rng.int(4, 5);
+      const cols = def.L < 4 ? 6 : 7;
       const types = [front, front2, rng.pick(['canonnier', 'mortier']), rng.pick(['lanceur', 'canonnier']), rng.pick(['mortier', 'lanceur'])].slice(0, rows);
-      tl.push({ t, kind: 'wave', form: 'armada', type: front, types, rows, cols, n: rows * cols, stay: 14 + rows, seed: rng.int(1, 1e9), carrier: true });
+      if (def.L < 6) types[rows - 1] = def.L < 4 ? front : 'canonnier'; // débuts : un seul rang d'artillerie, et pas avant le secteur 4
+      // 3 fois sur 4 : bastion (entrée chorégraphiée rang par rang), sinon l'armada qui descend en bloc
+      const form = rng.chance(0.75) ? 'bastion' : 'armada';
+      const kinds = rng.shuffle(['loop', 'spiral', 'eight', 'snake', 'cascade', 'cross', 'zigzag', 'orbit', 'pincer']);
+      tl.push({ t, kind: 'wave', form, type: front, types, rows, cols, n: rows * cols - Math.floor(rows / 2), stay: 15 + rows, choreo: kinds, seed: rng.int(1, 1e9), carrier: true });
       tl.push({ t: t + 0.2, kind: 'radio', key: 'armada' });
-      t += 9.5;
+      t += form === 'bastion' ? 8 + rows * 1.35 : 9.5;
       continue;
     }
     if (swarms.includes(w) || walls.includes(w)) {
@@ -255,6 +262,13 @@ function buildWaves(def, rng, forced, full) {
       }
       tl.push({ t: t + 0.2, kind: 'radio', key: sw ? 'swarm' : 'armada' });
       t += sw ? 10 : 8;
+      continue;
+    }
+    // de temps en temps, un petit bastion (2 rangées d'aliens qui entrent en figure puis tiennent la position)
+    if (full && w > 0 && def.L >= 3 && smalls.length && rng.chance(0.22)) {
+      const a = rng.pick(smalls), b = smalls.length > 1 ? rng.pick(smalls.filter((x) => x !== a)) : a;
+      tl.push({ t, kind: 'wave', form: 'bastion', type: a, types: [a, b], rows: 2, cols: rng.int(6, 7), n: 12, stay: 12, choreo: rng.shuffle(['loop', 'spiral', 'eight', 'snake', 'cascade', 'cross', 'zigzag', 'orbit', 'pincer']), seed: rng.int(1, 1e9), carrier: carriers.has(w) });
+      t += (rng.range(5.4, 7) - intensity * 0.9) * gap;
       continue;
     }
     const type = pickType(pool, lastT, rng, w === 0 && full);

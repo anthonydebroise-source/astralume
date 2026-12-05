@@ -83,17 +83,17 @@ export const UPGRADES = [
   { id: 'arsenal', name: 'Arsenal', desc: 'Commencer chaque niveau avec +1 niveau de puissance (jusqu’à 8)', icon: 'power', max: 7,
     cost: (l) => ({ coins: [2500, 10000, 32000, 60000, 100000, 160000, 250000][l], crystals: [0, 0, 20, 40, 70, 110, 160][l], parts: [5, 20, 50, 70, 90, 120, 160][l] }) },
   { id: 'magnet', name: 'Champ magnétique', desc: '+20 % de portée de l’aimant naturel', icon: 'magnet', max: 8,
-    cost: (l) => ({ coins: Math.round(300 * Math.pow(1.65, l) / 10) * 10 }) },
+    cost: (l) => ({ coins: Math.round(450 * Math.pow(1.65, l) / 10) * 10 }) },
   { id: 'fortune', name: 'Fortune', desc: '+7 % de pièces ramassées', icon: 'coin', max: 10,
-    cost: (l) => ({ coins: Math.round(500 * Math.pow(1.6, l) / 10) * 10 }) },
+    cost: (l) => ({ coins: Math.round(750 * Math.pow(1.6, l) / 10) * 10 }) },
   { id: 'crit', name: 'Point faible', desc: '+3 % de chance de coup critique (×2)', icon: 'crit', max: 8,
-    cost: (l) => ({ coins: Math.round(700 * Math.pow(1.6, l) / 10) * 10, parts: l * 3 }) },
+    cost: (l) => ({ coins: Math.round(1050 * Math.pow(1.6, l) / 10) * 10, parts: l * 3 }) },
   { id: 'luck', name: 'Flair', desc: '+10 % de bonus lâchés par les ennemis', icon: 'clover', max: 6,
-    cost: (l) => ({ coins: Math.round(450 * Math.pow(1.75, l) / 10) * 10 }) },
+    cost: (l) => ({ coins: Math.round(650 * Math.pow(1.75, l) / 10) * 10 }) },
   { id: 'charge', name: 'Accumulateur', desc: 'La spéciale se charge 8 % plus vite', icon: 'bolt', max: 8,
-    cost: (l) => ({ crystals: Math.round(20 * Math.pow(1.55, l)) }) },
+    cost: (l) => ({ crystals: Math.round(30 * Math.pow(1.55, l)) }) },
   { id: 'nova', name: 'Hypernova+', desc: '+1 s de super mode', icon: 'nova', max: 5,
-    cost: (l) => ({ crystals: Math.round(30 * Math.pow(1.8, l)) }) },
+    cost: (l) => ({ crystals: Math.round(45 * Math.pow(1.8, l)) }) },
 ];
 
 export const DIFFS = [

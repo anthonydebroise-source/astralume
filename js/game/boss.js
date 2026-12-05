@@ -708,13 +708,37 @@ export class Boss {
     this.layout(this.t);
   }
   // Furie : toutes les parties qui tiraient sont tombées → le noyau attaque sans relâche jusqu'au bout
+  // Dernier souffle : le colosse mutilé se consume (sa vie fond d'elle-même : au plus ~18 s), son noyau à nu encaisse
+  // davantage, et il se déchaîne (attaque « Furie » qui lui est propre, plaies qui explosent, charges désespérées).
   enterFury() {
-    const g = this.g;
+    const g = this.g, core = this.core;
     this.fury = true;
+    if (core.alive) {
+      if (!this.coreOpen) { this.coreOpen = true; g.radio('core'); }
+      core.hp = Math.min(core.hp, core.max * 0.5);
+      this.burn = Math.max(core.hp, core.max * 0.2) / 18; // points de vie perdus par seconde
+    }
+    this.furyN = 0; this.blastT = 0.2;
     g.msg(this.mini ? 'FURIE DU GARDIEN !' : 'FURIE DU COLOSSE !', '#ff4f6e', 24, 1.6);
-    g.later(0.9, () => !this.dead && this.state === 'fight' && g.msg('Il ne lui reste que son noyau : achève-le !', '#ffffff', 15, 1.8));
+    g.later(0.9, () => !this.dead && this.state === 'fight' && g.msg('Il se consume : achève son noyau !', '#ffffff', 15, 1.8));
     sfx.roar(); flash('#ff3a5a', 0.3); addShake(0.35); haptic('break');
-    this.coreCd = Math.min(this.coreCd, 1.4); this.lightCd = 0.7;
+    this.coreCd = Math.min(this.coreCd, 1.2); this.lightCd = 0.6;
+  }
+  // Pendant la Furie : la vie du noyau fond, des plaies explosent, le corps tremble
+  furyTick(dt) {
+    const core = this.core;
+    if (!core.alive) return;
+    core.hp -= this.burn * dt;
+    if (core.hp <= 0) { this.destroyPart(core); return; }
+    this.blastT -= dt;
+    if (this.blastT <= 0) {
+      this.blastT = rand(0.18, 0.4);
+      const w = this.wounds.length ? this.wounds[Math.floor(Math.random() * this.wounds.length)] : null;
+      const x = w ? this.x + w.ox * this.sc : this.cx() + rand(-40, 40) * this.sc, y = w ? this.y + w.oy * this.sc : this.cy() + rand(-30, 30) * this.sc;
+      explode(x + rand(-8, 8), y + rand(-8, 8), 1, Math.random() < 0.5 ? '#ff7a3a' : this.col.cg, '#ffd28a');
+      for (let i = 0; i < 3; i++) fx.spark(x, y, rand(-90, 90), rand(-120, 20), 0.35, 7, '#ffb070');
+      if (Math.random() < 0.3) { addShake(0.12); sfx.explode(0); }
+    }
   }
   fight(dt) {
     const g = this.g;
@@ -724,7 +748,11 @@ export class Boss {
     // brèches qui crachent du feu : un boss qui en a beaucoup tire déjà assez, la Furie compense surtout ceux qui en ont peu
     const vents = this.fury ? this.wounds.reduce((n, w) => n + (w.att ? 1 : 0), 0) : 0, boost = this.fury && vents < 9;
     if (this.fury) {
-      if (boost) fm = Math.max(0.75, fm);
+      this.furyTick(dt);
+      if (!this.core.alive || this.state !== 'fight') return;
+      if (boost) fm = Math.max(0.8, fm) * (vents < 5 ? 1.15 : 1); // peu de brèches qui tirent : le noyau compense
+      // charges désespérées (colosses qui suivent le déplacement par défaut)
+      if (!this.A.move && !this.charge && !this.mini && Math.random() < dt * 0.22) { this.charge = { t: 0 }; sfx.roar(); }
       // rafales légères entre deux grandes attaques
       this.lightCd -= dt * fm;
       if (this.lightCd <= 0 && g.onHalf) {
@@ -752,11 +780,11 @@ export class Boss {
     this.coreCd -= dt * fm;
     if (this.coreCd <= 0 && g.onBeat) {
       if (this.coreOpen) {
-        const a = this.coreAtt[Math.min(this.coreAtt.length - 1, this.coreIdx % this.coreAtt.length)];
-        this.coreIdx++;
+        const n = this.coreAtt.length;
+        const a = this.fury && this.furyN++ % 2 === 0 ? this.coreAtt[n - 1] : this.coreAtt[Math.min(n - 1, this.coreIdx++ % n)];
         if (ATT_NAME[a]) g.msg(ATT_NAME[a], this.col.cg, 17, 1.1);
-        ATT[a](this, g, { x: this.cx(), y: this.cy(), part: this.core }, lvl + 0.5);
-        this.coreCd = (boost ? 2.7 : 3.4) - Math.min(1.2, this.rage * 0.1);
+        ATT[a](this, g, { x: this.cx(), y: this.cy(), part: this.core }, lvl + (this.fury ? 0.8 : 0.5));
+        this.coreCd = this.fury ? (boost ? 2.2 : 2.8) : (boost ? 2.7 : 3.4) - Math.min(1.2, this.rage * 0.1);
       } else {
         const a = this.coreAtt[Math.min(this.phase, this.coreAtt.length - 2) % this.coreAtt.length];
         if (this.phase >= 2 || this.mini === false && this.t > 4) {
@@ -773,7 +801,7 @@ export class Boss {
       if (p === this.core && this.state === 'fight') { deflect(hx, hy); if (Math.random() < 0.15) sfx.ping(); }
       return false;
     }
-    p.hp -= dmg;
+    p.hp -= dmg * (this.fury && p === this.core ? 1.5 : 1); // noyau à nu pendant la Furie
     p.flash = 0.07;
     if (p.hp <= 0) this.destroyPart(p);
     return true;

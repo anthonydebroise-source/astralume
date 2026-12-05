@@ -8,6 +8,7 @@ import { DRONE_BY_ID } from '../economy/data.js';
 import { droneDuration } from '../economy/economy.js';
 import { Sculptor } from '../engine/sculpt.js';
 import { drawDroneSculpt } from './droneart.js';
+import { droneTip } from './droneimg.js';
 
 // ---------- Drones sculptés (petits chasseurs d'escorte) ----------
 const half = (pts) => (g) => { g.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); for (let i = pts.length - 2; i >= 0; i -= 2) g.lineTo(-pts[i], pts[i + 1]); g.closePath(); };
@@ -202,10 +203,13 @@ export class Drone {
   }
   draw() {
     const g = this.g;
+    // rayon du Prisme : part de la pointe du cristal (dessin peint) ou du centre (drone sculpté)
+    const tip = this.beam ? droneTip(this.id) || [0, 0] : null;
     if (this.beam) {
       ctx.globalCompositeOperation = 'lighter';
       baseT();
-      ctx.strokeStyle = rgba(this.col, 0.5); ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(this.x, this.y); ctx.lineTo(this.beam.x, this.beam.y); ctx.stroke();
+      const bx0 = this.x + tip[0], by0 = this.y + tip[1], w = 1 + 0.25 * Math.sin(this.t * 31);
+      ctx.strokeStyle = rgba(this.col, 0.5); ctx.lineWidth = 5 * w; ctx.beginPath(); ctx.moveTo(bx0, by0); ctx.lineTo(this.beam.x, this.beam.y); ctx.stroke();
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4; ctx.stroke();
       ctx.globalCompositeOperation = 'source-over';
     }
@@ -222,6 +226,14 @@ export class Drone {
     if (inS < 1) ctx.scale(inS, inS);
     drawDroneSculpt(ctx, this.id, this.col, this.t, 1, this.aimS, this.id === 'echo');
     ctx.globalAlpha = 1;
+    // éclat sur la pointe du cristal pendant que le rayon tire
+    if (tip) {
+      const s2 = glow(this.col, 16), r = 9 + 2 * Math.sin(this.t * 31);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.drawImage(s2.c, tip[0] - r, tip[1] - r, r * 2, r * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.arc(tip[0], tip[1], 2.2, 0, TAU); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+    }
     // jauge de temps restant sous le drone
     baseT();
     const k = Math.max(0, this.life / this.max), bw = 28, bx = this.x - bw / 2, by = this.y + 26;

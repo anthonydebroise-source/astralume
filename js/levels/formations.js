@@ -167,6 +167,28 @@ export function formationSpawns(ev) {
       out.push({ d: 0, x: W * (side ? 0.8 : 0.2), y: -30, path: { k: 'snake', spd: 85, amp: W * 0.33, f: 0.9, x0: W / 2, side } });
       break;
     }
+    case 'bastion': { // Bastion : grand bloc d'aliens statiques ; chaque rangée entre en figure (boucle, spirale, pince…) puis se fige et tire
+      const rows = ev.rows || 3, cols = ev.cols || 7, types = ev.types || [ev.type];
+      const rowH = rows > 4 ? 38 : 42, top0 = top + 66, stay = ev.stay || 16;
+      const F = { cx: W / 2, diving: 0, maxDive: 0, rate: 0, fixed: true };
+      const kinds = ev.choreo || ['loop', 'spiral', 'eight', 'snake', 'cascade', 'cross', 'zigzag', 'orbit', 'pincer'];
+      for (let r = 0; r < rows; r++) {
+        const kind = kinds[(r + rng.int(0, kinds.length - 1)) % kinds.length], mirror = (r + side) % 2 ? -1 : 1;
+        const base = choreo(kind, mirror, W, H, top, false, rng);
+        const per = r % 2 ? cols - 1 : cols, g0 = r * 1.35;
+        const shooter = r >= rows - 2 && rows >= 3;
+        for (let c = 0; c < per; c++) {
+          const odd = r % 2 ? 0.5 : 0;
+          const tx = W * (c + 1 + odd) / (cols + 1), ty = top0 + (rows - 1 - r) * rowH;
+          // pince : la moitié de la rangée arrive par l'autre côté (deux flots qui se rejoignent)
+          const alt = (kind === 'pincer' || kind === 'cross') && c % 2 ? choreo(kind, -mirror, W, H, top, false, rng) : null;
+          const P = alt ? alt.pts : base.pts;
+          out.push({ d: g0 + c * 0.15, x: P[0], y: P[1], type: types[Math.min(r, types.length - 1)], fm: shooter ? 0.9 : 0.6, lm: 0.7,
+            path: { k: 'parade', pts: P, dur: alt ? alt.dur : base.dur, tx, ty, F, danger: false, stay: stay - r * 0.4, ph: 0 } });
+        }
+      }
+      break;
+    }
     case 'ballet': return balletSpawns(ev, rng, choreo);
     case 'parade': { // Chorégraphie : entrées en boucles/spirales, puis formation qui ondule (plongeons si dangereuse)
       const rows = ev.rows || 3, cols = ev.cols || 6, types = ev.types || [ev.type];
@@ -248,6 +270,20 @@ export function choreo(kind, m, W, H, top, danger, rng) {
         if (u < 0.55) { const k = u / 0.55; x = bez(k, 0.06, 0.02, 0.05, 0.22); y = bez(k, -0.06, 0.25, low, low); }
         else { const k = (u - 0.55) / 0.45; x = bez(k, 0.22, 0.45, 0.65, 0.5); y = bez(k, low, low, 0.2, 0.25); }
         dur = 3.8; break;
+      }
+      case 'zigzag': { // zigzag d'un bord à l'autre en descendant
+        const z = u * 3.5, f = z - Math.floor(z), dir = Math.floor(z) % 2 ? -1 : 1;
+        x = 0.5 + dir * (f - 0.5) * 0.84; y = -0.05 + u * (low * 0.85);
+        dur = 4.0; break;
+      }
+      case 'orbit': { // descend au centre, fait le tour de l'écran puis se range
+        if (u < 0.25) { const k = u / 0.25; x = 0.5; y = -0.06 + k * (low * 0.55); }
+        else { const k = (u - 0.25) / 0.75, a = -Math.PI / 2 + Math.PI + k * Math.PI * 2; x = 0.5 + Math.cos(a) * 0.36; y = low * 0.55 + 0.02 + Math.sin(a) * 0.17; }
+        dur = 4.4; break;
+      }
+      case 'pincer': { // arrive par le côté, plonge, puis remonte en crochet vers le centre (les rangées se referment comme une pince)
+        x = bez(u, -0.12, 0.35, 0.05, 0.42); y = bez(u, 0.08, low * 1.05, low * 0.75, 0.2);
+        dur = 3.6; break;
       }
       default: { // cross : deux flots qui se croisent au centre
         x = bez(u, -0.1, 0.4, 0.75, 0.35); y = bez(u, 0.12, low * 0.9, low * 0.4, 0.22);

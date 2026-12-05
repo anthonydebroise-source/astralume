@@ -95,8 +95,9 @@ export function updatePath(e, dt, g) {
     case 'parade': {
       const F = p.F, T = g ? g.t : p.t;
       // position de l'emplacement dans la formation (ondulation + respiration communes)
-      const k = 1 + 0.06 * Math.sin(T * 1.5);
-      const sx = F.cx + (p.tx - F.cx) * k + Math.sin(T * 0.7) * 14, sy = p.ty + Math.sin(T * 1.1 + p.tx * 0.02) * 4;
+      // bastion (F.fixed) : bloc figé, à peine une respiration
+      const k = 1 + (F.fixed ? 0.012 : 0.06) * Math.sin(T * 1.5);
+      const sx = F.cx + (p.tx - F.cx) * k + (F.fixed ? 0 : Math.sin(T * 0.7) * 14), sy = p.ty + Math.sin(T * 1.1 + p.tx * 0.02) * (F.fixed ? 1.5 : 4);
       if (p.ph === 0) { // entrée chorégraphiée
         p.calm = !p.danger;
         const n = p.pts.length / 2 - 1, u = Math.min(1, p.t / p.dur) * n, i = Math.min(n - 1, Math.floor(u)), f = u - i;

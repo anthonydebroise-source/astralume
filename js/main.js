@@ -231,14 +231,14 @@ function endLevel(res) {
     rec = recordLevel(L, d, res.stars);
     first = rec.first;
     const dm = DIFFS[d].mul;
-    bonus.coins = Math.round((50 + 4 * L) * dm * (first ? 2 : 1) * (def.glass ? 1.5 : 1));
-    bonus.crystals = Math.round((2 + L / 30) * [1, 2.5, 5][d]) + (first ? [3, 6, 12][d] : 0);
+    bonus.coins = Math.round((40 + 3 * L) * dm * (first ? 2 : 1) * (def.glass ? 1.5 : 1));
+    bonus.crystals = Math.round((1 + L / 40) * [1, 2.5, 5][d]) + (first ? [3, 6, 12][d] : 0);
     if (def.kind === 'boss') bonus.gems = first ? [3, 6, 12][d] : [0, 1, 2][d];
     else if (def.kind === 'miniboss') bonus.gems = first ? [1, 3, 6][d] : 0;
     else bonus.gems = first ? [0, 1, 3][d] : d === 2 && Math.random() < 0.25 ? 1 : 0;
     bonus.parts = def.kind === 'boss' ? [3, 6, 10][d] : def.kind === 'miniboss' ? [1, 3, 5][d] : d === 2 ? 2 : d === 1 && Math.random() < 0.5 ? 1 : 0;
     if (def.kind === 'boss' || def.kind === 'miniboss') chest = first ? 'boss' : Math.random() < 0.3 ? 'neon' : null;
-    newStarCrystals = rec.newStars * 10;
+    newStarCrystals = rec.newStars * 6;
   }
   // éclats d'étoile du vaisseau utilisé (boss surtout)
   let shardsN = 0;

@@ -38,8 +38,17 @@ export const DRONE_IMG = {
   echo: { src: 'assets/drones/echo.png', c: [512, 500], span: [203, 820], w: 30, add: 0.7, holo: true, flames: [[462, 842, 13], [562, 842, 13]] },
   // Lumen : soleil miniature (lumière additive) ; les 2 orbites tournent, le cœur tourbillonne et pulse
   lumen: { src: 'assets/drones/lumen.png', c: [512, 512], span: [265, 760], w: 30, add: 1, spin: 0.9, core: { r: 128, spin: -0.6 } },
+  // Prisme : lotus d'acier rose ; le cristal respire et lance son rayon depuis sa pointe (tip)
+  prisme: { src: 'assets/drones/prisme.png', glow: 'assets/drones/prisme-glow.png', c: [512, 545], span: [287, 736], w: 30, beat: true, tip: [512, 272], flames: [[512, 812, 16]] },
 };
 export const hasDroneImage = (id) => !!DRONE_IMG[id];
+// Point d'émission d'une arme peinte (pointe du cristal du Prisme), en unités du jeu, relatif au centre du drone
+export function droneTip(id) {
+  const D = DRONE_IMG[id];
+  if (!D || !D.tip || !load(D.src)) return null;
+  const u = D.w / (D.span[1] - D.span[0]);
+  return [(D.tip[0] - D.c[0]) * u, (D.tip[1] - D.c[1]) * u];
+}
 
 // ---------- Chargement ----------
 const imgs = {};
@@ -156,8 +165,9 @@ export function drawDroneImage(c, id, t, sc = 1, aim = -Math.PI / 2, col = '#fff
   // néons qui respirent
   if (A.glow) {
     c.globalCompositeOperation = 'lighter';
-    c.globalAlpha = a0 * (D.pulse ? 0.5 + 0.35 * Math.sin(t * 3.4) : 0.45 + 0.25 * Math.sin(t * 4));
+    c.globalAlpha = a0 * (D.pulse ? 0.5 + 0.35 * Math.sin(t * 3.4) : D.beat ? 0.55 + 0.45 * Math.pow(0.5 + 0.5 * Math.sin(t * 2.6), 3) : 0.45 + 0.25 * Math.sin(t * 4));
     c.drawImage(A.glow, -ox, -oy);
+    if (D.beat) { c.globalAlpha = a0 * 0.35 * Math.pow(0.5 + 0.5 * Math.sin(t * 2.6), 3); c.drawImage(A.glow, -ox, -oy); }
     c.globalCompositeOperation = 'source-over';
   }
   c.globalAlpha = a0;

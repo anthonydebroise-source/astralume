@@ -508,6 +508,9 @@ export class Game {
       if (e.dead || e.hidden) continue;
       e.rr = e.r * e.scale;
       if (e.y < -e.rr || e.y > view.h + e.rr || e.x < -e.rr || e.x > view.w + e.rr) continue;
+      // encore caché sous le haut de l'écran (encoche, barre de score) : les tirs le traversent, il finit d'entrer
+      if (!e.child && e.y + e.rr * 0.4 < view.safeT + 6) continue;
+      if (e.seenT === undefined) e.seenT = this.t;
       e.shielded = !!e.T.invul;
       T.push(e);
     }
@@ -530,6 +533,8 @@ export class Game {
     if (e.dead || e.hidden) return false;
     if (e.T.invul) { if (!silent) deflect(x, y); return false; }
     let d = dmg * (e.armorMul ?? 1);
+    // entrée en scène : un alien qui vient d'apparaître encaisse moins (35 % → 100 % en 0,8 s), le temps de finir son entrée
+    if (!e.child && e.seenT !== undefined) { const age = this.t - e.seenT; if (age < 0.8) d *= 0.35 + 0.65 * (age / 0.8); }
     if (e.armorMul !== undefined && e.armorMul < 1 && !silent && Math.random() < 0.2) { deflect(x, y); }
     if (!silent && Math.random() < this.player.crit) { d *= 2; if (Math.random() < 0.3) fx.text(x, y - 8, 'CRIT', '#ffd23f', 10, 0.5); }
     if (e.armor > 0) {
@@ -573,7 +578,7 @@ export class Game {
       const r = Math.random();
       this.dropPickup(r < 0.4 ? 'energy' : r < 0.6 ? 'shield' : r < 0.75 ? 'magnet' : r < 0.85 ? 'heart' : 'power', e.x, e.y);
     }
-    if (Math.random() < 0.006 + this.diff * 0.008) this.dropPickup('crystals', e.x, e.y, 2 + this.diff);
+    if (Math.random() < 0.004 + this.diff * 0.006) this.dropPickup('crystals', e.x, e.y, 2 + this.diff);
     if (this.diff === 2 && Math.random() < 0.004) this.dropPickup('gems', e.x, e.y);
     if (e.carrier) this.dropPickup(e.carrier, e.x, e.y);
     if (e.cap) e.capKilled = true;
@@ -1407,7 +1412,10 @@ export class Game {
     }
   }
   drawPB() {
+    // un tir orienté laisse le repère tourné (setRT) : on le remet à zéro avant chaque tir dessiné en coordonnées d'écran
+    let rot = false;
     for (const b of this.pbs) {
+      if (rot && (b.kind === 'flame' || b.kind === 'wave' || b.kind === 'orb' || b.kind === 'vortex')) { baseT(); rot = false; }
       if (b.kind === 'flame') {
         const k = 1 - b.t / b.life;
         const s = glow(k > 0.5 ? '#ffd23f' : b.big ? '#ff6a2a' : '#ff5a2a', 16);
@@ -1440,7 +1448,7 @@ export class Game {
       if (!b.spr) continue;
       ctx.globalAlpha = b.ghost ? 0.7 : 1;
       const a = Math.atan2(b.vy, b.vx) + Math.PI / 2;
-      setRT(b.x, b.y, a);
+      setRT(b.x, b.y, a); rot = true;
       ctx.drawImage(b.spr.c, -16, -16, 32, 32);
     }
     baseT();
@@ -1547,10 +1555,14 @@ export class Game {
   }
   drawEB() {
     baseT(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    // Les tirs allongés (aiguilles, éclairs, lames…) tournent le repère (setRT). Il faut le remettre à zéro avant
+    // un tir rond : sans ça, le tir rond suivant était dessiné hors de l'écran alors qu'il blessait à sa vraie place
+    // (les « projectiles invisibles » des combats de boss, où tirs ronds et allongés se mélangent).
+    let rot = false;
     for (const b of this.ebs) {
       const s = b.spr;
-      if (b.orient) { setRT(b.x, b.y, Math.atan2(b.vy, b.vx) + Math.PI / 2); ctx.drawImage(s.c, -s.hw, -s.hh, s.w, s.h); }
-      else ctx.drawImage(s.c, b.x - s.hw, b.y - s.hh, s.w, s.h);
+      if (b.orient) { setRT(b.x, b.y, Math.atan2(b.vy, b.vx) + Math.PI / 2); ctx.drawImage(s.c, -s.hw, -s.hh, s.w, s.h); rot = true; }
+      else { if (rot) { baseT(); rot = false; } ctx.drawImage(s.c, b.x - s.hw, b.y - s.hh, s.w, s.h); }
     }
     baseT();
   }
