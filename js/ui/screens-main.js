@@ -14,6 +14,8 @@ import { seasonInfo, seasonReward, claimSeason, RANKS } from '../economy/season.
 import { WORLDS } from '../levels/worlds.js';
 import { levelInfo, KIND_NAMES, TRAITS, CHALLENGES, WEEKLY, weekIndex, dailyMod, weeklyBossOf } from '../levels/generator.js';
 import { dayNumber } from '../engine/math.js';
+import { rdvTriesLeft, rdvState, rdvCountdown, rdvDayName, RDV_TIERS, rdvHoursLeft, isRdvDay } from '../economy/rdv.js';
+import { CONFIG } from '../config.js';
 import { TICKER } from '../game/radio.js';
 import { SHIP_FX } from '../game/ships.js';
 import { ctx, setT, baseT, view } from '../engine/renderer.js';
@@ -105,7 +107,7 @@ register('hub', {
       side('wheel', 'Roue', '#ff4fd8', () => go('wheel'), wc === null ? 1 : 0, null, 'wheel'),
       side('chest', 'Coffres', '#38f2ff', () => go('chests'), (S.freeChests || []).length, null, 'chests'));
     const right = h('div', { class: 'sidecol r' },
-      side('star', 'Événement', '#ffb43a', () => go('modes'), S.weekly && S.weekly.wk === wk ? 0 : 1, ev.icon, 'modes'),
+      side('star', isRdvDay() ? 'Rendez-vous !' : 'Événements', '#ffb43a', () => go('modes'), rdvTriesLeft(), isRdvDay() ? '🎉' : ev.icon, 'modes'),
       side('map', 'Carte', '#7dff9a', () => go('map'), starRewardsAvailable(), null, 'map'),
       side('trophy', 'Trophées', '#c9a0ff', () => go('trophies'), 0, null, 'trophies'));
     // carte de quête : l'objectif principal, toujours sous les yeux
@@ -312,7 +314,7 @@ export function levelSheet(L) {
     const pcol = pw >= rec ? '#47ffa3' : pw >= rec * 0.75 ? '#ffd23f' : '#ff4f6e';
     const dm = DIFFS[diff].mul;
     const first = st[diff] === 0;
-    const rw = { coins: Math.round((50 + 4 * L) * dm * (first ? 2 : 1) + 60 + 6 * L), crystals: Math.round((2 + L / 30) * [1, 2.5, 5][diff]) + (first ? [3, 6, 12][diff] : 0) };
+    const rw = { coins: Math.round((40 + 3 * L) * dm * (first ? 2 : 1) + 60 + 6 * L), crystals: Math.round((1 + L / 40) * [1, 2.5, 5][diff]) + (first ? [3, 6, 12][diff] : 0) };
     const gemsN = info.kind === 'boss' ? (first ? [3, 6, 12][diff] : [0, 1, 2][diff]) : info.kind === 'miniboss' ? (first ? [1, 3, 6][diff] : 0) : first ? [0, 1, 3][diff] : 0;
     if (gemsN) rw.gems = gemsN;
     const partsN = info.kind === 'boss' ? [3, 6, 10][diff] : info.kind === 'miniboss' ? [1, 3, 5][diff] : diff === 2 ? 2 : 0;
@@ -380,15 +382,18 @@ export function pauseMenu(game) {
 register('modes', {
   build() {
     const B = S.modeBest || {}, Lm = S.maxLevel;
-    const wk = weekIndex(dayNumber()), ev = WEEKLY[wk % WEEKLY.length];
+    const wk = weekIndex(dayNumber());
     const daysLeft = 7 - ((dayNumber() + 3) % 7);
-    const card = (id, title, sub, desc, rec, req, art, col, extra) => {
+    // Rendez-vous : thème de la semaine du prochain jour J
+    const cd = rdvCountdown(), RV2 = rdvState(), tl = rdvTriesLeft();
+    const ev = WEEKLY[weekIndex(dayNumber(cd.date)) % WEEKLY.length];
+    const card = (id, title, sub, desc, rec, req, art, col, extra, blocked) => {
       const locked = Lm < req;
       const cv = h('div', { class: 'mode-art' });
       widget(cv, (r, t) => art(r, t));
       return h('div', { class: 'mode-card' + (locked ? ' locked' : ''), style: `--c:${col}` },
         cv, h('div', { class: 'mode-body' }, h('b', null, title), h('small', null, sub), h('p', null, desc), rec ? h('div', { class: 'mode-rec' }, rec) : null, extra || null,
-          locked ? h('div', { class: 'muted small' }, `Débloqué au niveau ${req}`) : btn('JOUER', 'primary', () => { sfx.open(); if (id === 'versus') go('versus'); else app.startMode(id); })));
+          locked ? h('div', { class: 'muted small' }, `Débloqué au niveau ${req}`) : blocked ? h('div', { class: 'mode-wait' }, blocked) : btn('JOUER', 'primary', () => { sfx.open(); if (id === 'versus') go('versus'); else app.startMode(id); })));
     };
     const warp = (r, t) => {
       const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
@@ -456,7 +461,12 @@ register('modes', {
         RV ? h('div', { class: 'mode-rec', style: 'color:#ff8ae6' }, `À battre : ${RV.name} — ${String(RV.score).padStart(8, '0')}`) : null),
       card('wboss', 'BOSS DE LA SEMAINE', `${WB.name} · ${daysLeft} j`, 'Un colosse surpuissant, le même pour tous. Abats-le le plus vite possible ! 1re victoire : insigne, coffre astral et 15 gemmes.',
         WBS && WBS.best ? `Record : ${WBS.best} s · insignes : ${WBS.badges || 0}` : WBS && WBS.badges ? `Insignes : ${WBS.badges}` : 'Pas encore vaincu cette semaine', 1, wbossArt, '#ff3f6e'),
-      card('weekly', 'ÉVÉNEMENT : ' + ev.name.toUpperCase(), `Se termine dans ${daysLeft} j`, ev.desc, weeklyDone ? '✓ Récompense de la semaine obtenue' : 'Récompense : Coffre Astral + 10 gemmes', 4, weekly, '#ffd23f'),
+      card('weekly', `RENDEZ-VOUS DU ${rdvDayName().toUpperCase()} · ${ev.name.toUpperCase()}`,
+        cd.today ? `Aujourd’hui seulement · ${tl} essai${tl > 1 ? 's' : ''} sur ${CONFIG.rdv.essais} · fin dans ${rdvHoursLeft()} h` : `Un seul jour par semaine · prochain ${cd.text}`,
+        ev.desc + ' Butin doublé, un gardien du trésor à la fin, et de grosses récompenses par palier.',
+        h('div', { class: 'rdv-tiers' }, ...RDV_TIERS.map((T, i) => h('span', { class: cd.today && RV2.best >= i ? 'got' : '', style: `--c:${T.col}` }, `${T.icon} ${T.name}`, h('small', null, T.need)))),
+        4, weekly, '#ffb43a', null,
+        cd.today ? (tl ? null : 'Plus d’essai aujourd’hui · à la semaine prochaine !') : `Revient ${rdvDayName()} · ${cd.text}`),
       card('endless', 'SURVIE INFINIE', 'Vagues sans fin', 'Les vagues ne s’arrêtent jamais et deviennent de plus en plus coriaces. Pas de seconde chance : tiens le plus longtemps possible !', B.endless ? `Record : vague ${B.endless.n} · ${String(B.endless.score).padStart(8, '0')}` : 'Aucun record', 6, warp, '#38f2ff'),
       card('versus', 'MULTIJOUEUR', 'Duel fantôme · Course en direct', 'Défie tes amis : envoie un duel par message, ou affrontez-vous en direct à 2, 3 ou 4 pilotes.', S.duel && (S.duel.w || S.duel.l) ? `Duels : ${S.duel.w} victoire(s) · ${S.duel.l} défaite(s)` : 'Nouveau !', 3, versusArt, '#ff4fd8'),
       card('rush', 'RUÉE DES COLOSSES', '5 boss à la suite', 'Cinq colosses s’enchaînent, du plus faible au plus terrible. Bats-les tous pour un coffre astral.', B.rush ? `Record : ${B.rush.n} / 5 colosses` : 'Aucun record', 11, rush, '#ff3f6e')));

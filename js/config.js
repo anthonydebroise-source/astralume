@@ -13,8 +13,8 @@ export const CONFIG = {
   appVersion: '1.1.0',
 
   // Adresse publique du jeu (version web) : sert à fabriquer les liens de partage (duel, défi du jour).
-  // Vide = adresse de la page actuelle (parfait sur le web, à remplir avant de passer en app).
-  publicUrl: '',
+  // Vide = adresse de la page actuelle. Ici : la page publique GitHub Pages (celle du QR code de partage).
+  publicUrl: 'https://anthonydebroise-source.github.io/astralume/',
   // Serveur multijoueur (course en direct), au format wss://… — vide = mode désactivé
   relayUrl: '',
 
@@ -48,6 +48,11 @@ export const CONFIG = {
       perks: ['Drone Égide', 'Peinture exclusive « Pionnier » pour Étincelle', '3 lots de chaque boost'],
     },
   },
+
+  // ---------- Rendez-vous de la semaine ----------
+  // Un événement qui n'existe qu'UN jour par semaine : butin doublé et grosses récompenses par palier.
+  // jour : 0 = dimanche, 1 = lundi … 6 = samedi (le samedi est le jour où l'on joue le plus sur mobile)
+  rdv: { jour: 6, essais: 3 },
 
   // ---------- Équilibrage ----------
   balance: {

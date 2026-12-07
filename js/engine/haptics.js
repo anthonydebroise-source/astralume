@@ -16,8 +16,8 @@ function iosTick() {
     lbl.click();
   } catch (e) { /* pas de retour haptique disponible */ }
 }
-// kind : tap (léger), hit (coup reçu), break (partie de colosse), big (explosion majeure), boss (colosse vaincu)
-const PAT = { tap: [10], hit: [35], break: [25, 40, 45], big: [40, 50, 70], boss: [70, 60, 90, 60, 120, 80, 220] };
+// kind : tap (léger), shield (bouclier qui encaisse), hit (coup reçu : triple impulsion bien nette), break (partie de colosse), big (explosion majeure), boss (colosse vaincu)
+const PAT = { tap: [10], shield: [20, 40, 20], hit: [45, 35, 45, 35, 80], break: [25, 40, 45], big: [40, 50, 70], boss: [70, 60, 90, 60, 120, 80, 220] };
 export function haptic(kind = 'tap') {
   if (!on) return;
   const now = performance.now();

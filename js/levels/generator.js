@@ -1,6 +1,7 @@
 // Générateur de niveaux : 320 niveaux uniques (vagues, formations, événements, traits, boss)
 import { WORLDS, worldOf } from './worlds.js';
 import { RNG, hash32 } from '../engine/math.js';
+import { hpCurve, fairHp } from './curve.js';
 
 export const CLS = {
   globule: 's', dardeur: 's', tournoyeur: 's', larve: 'xs', scindeur: 'm', nautile: 'm', spectre: 'm', glouton: 'm',
@@ -28,6 +29,7 @@ export const TRAITS = {
   nuit: { name: 'Nuit noire', desc: 'Visibilité réduite, pièces +30 %' },
   elites: { name: 'Élites', desc: 'Deux élites dorées rôdent' },
   tresor: { name: 'Trésor', desc: 'Pièces abondantes… et des imposteurs' },
+  siege: { name: 'Siège', desc: 'Des forteresses d’aliens entrent en figure et tiennent la position' },
 };
 export const KIND_NAMES = {
   normal: 'Mission', coins: 'Pluie de pièces', bonus: 'Mine de cristaux', challenge: 'Défi', miniboss: 'Gardien', boss: 'Colosse',
@@ -67,9 +69,11 @@ export function levelKind(L) {
 export function challengeOf(L) { return ['glass', 'hunt', 'time', 'survive'][Math.floor((L - 1) / 10) % 4]; }
 export function traitOf(L) {
   if (L < 6 || levelKind(L) !== 'normal') return null;
+  // Siège : deux niveaux sur dix (secteurs en …4 et …7), pour retrouver régulièrement les grandes formations
+  if (L >= 7 && (L % 10 === 4 || L % 10 === 7)) return 'siege';
   const r = new RNG(hash32(L, 31337));
   if (!r.chance(0.5)) return null;
-  return r.pick(Object.keys(TRAITS));
+  return r.pick(Object.keys(TRAITS).filter((k) => k !== 'siege'));
 }
 export function isPlanetLevel(L) {
   const W = worldOf(L), i = (L - 1) % 10;
@@ -105,8 +109,10 @@ export function buildLevel(L, diff) {
   const def = {
     ...info, diff, pal: W.pal, seed: hash32(L, 7),
     D: {
-      // résistance : montée plus raide sur les 60 premiers secteurs (les améliorations y arrivent vite), puis le rythme d'origine
-      hp: (1 + 0.058 * Math.min(prog, 60) + 0.038 * Math.max(0, prog - 60)) * P.hp * (info.trait === 'blindes' ? 1.35 : 1) * (info.trait === 'essaim' ? 0.7 : 1),
+      // résistance : suit la puissance d'un pilote qui s'améliore régulièrement (voir curve.js)
+      hp: hpCurve(prog) * P.hp * (info.trait === 'blindes' ? 1.35 : 1) * (info.trait === 'essaim' ? 0.7 : 1),
+      // colosses : montée plus douce, sinon les combats durent trop longtemps
+      bossHp: Math.pow(hpCurve(prog), 0.8) * P.hp * (info.trait === 'blindes' ? 1.2 : 1),
       fire: P.fire * (0.45 + 0.55 * Math.min(1, prog / 45)) * (L <= 2 ? 0.4 : 1),
       bspd: P.bspd * (1 + Math.min(0.3, prog * 0.0012)),
       dens: P.dens * (info.trait === 'essaim' ? 1.45 : 1),
@@ -185,7 +191,8 @@ function buildWaves(def, rng, forced, full) {
   const event2At = full && prog > 60 && rng.chance(0.35) ? Math.min(nW - 2, eventAt + 3) : -1;
   const novaAt = full ? rng.int(2, nW - 2) : 1;
   const eliteWaves = [];
-  if (full && (prog > 8 && rng.chance(0.55))) eliteWaves.push(rng.int(3, nW - 2));
+  // élites : une dès le secteur 5, deux à partir du 16, trois après le 50 (chacune avec son trait)
+  if (full && prog >= 4) { const k = prog < 15 ? 1 : prog < 50 ? 2 : 3; for (let i = 0; i < k; i++) if (rng.chance(0.8)) eliteWaves.push(rng.int(2, nW - 2)); }
   if (def.trait === 'elites') eliteWaves.push(rng.int(1, 3), nW - 2);
   const carriers = new Set([0, 2, 4, 6, 8, 10].filter((x) => x < nW));
   const events = W.theme.events;
@@ -197,6 +204,8 @@ function buildWaves(def, rng, forced, full) {
   if (full && def.L >= 6) armadas.push(Math.floor(nW * 0.8));
   if (full && def.L >= 14) armadas.push(Math.floor(nW * 0.2));
   if (full && prog > 60 && rng.chance(0.6)) armadas.push(Math.floor(nW * 0.62));
+  const siege = def.trait === 'siege' || def.siege;
+  if (full && siege) { armadas.length = 0; for (const f of [0.1, 0.28, 0.46, 0.64, 0.82]) armadas.push(Math.floor(nW * f)); }
   if (full && def.L >= 5) swarms.push(Math.floor(nW * 0.62));
   if (full && prog > 50 && rng.chance(0.5)) swarms.push(Math.floor(nW * 0.3));
   if (full && def.L >= 8 && rng.chance(0.55)) walls.push(Math.floor(nW * 0.55) === swarms[0] ? Math.floor(nW * 0.7) : Math.floor(nW * 0.55));
@@ -244,11 +253,11 @@ function buildWaves(def, rng, forced, full) {
       const types = [front, front2, rng.pick(['canonnier', 'mortier']), rng.pick(['lanceur', 'canonnier']), rng.pick(['mortier', 'lanceur'])].slice(0, rows);
       if (def.L < 6) types[rows - 1] = def.L < 4 ? front : 'canonnier'; // débuts : un seul rang d'artillerie, et pas avant le secteur 4
       // 3 fois sur 4 : bastion (entrée chorégraphiée rang par rang), sinon l'armada qui descend en bloc
-      const form = rng.chance(0.75) ? 'bastion' : 'armada';
+      const form = siege || rng.chance(0.75) ? 'bastion' : 'armada';
       const kinds = rng.shuffle(['loop', 'spiral', 'eight', 'snake', 'cascade', 'cross', 'zigzag', 'orbit', 'pincer']);
-      tl.push({ t, kind: 'wave', form, type: front, types, rows, cols, n: rows * cols - Math.floor(rows / 2), stay: 15 + rows, choreo: kinds, seed: rng.int(1, 1e9), carrier: true });
+      tl.push({ t, kind: 'wave', form, type: front, types, rows, cols, n: rows * cols - Math.floor(rows / 2), stay: 15 + rows, choreo: kinds, seed: rng.int(1, 1e9), carrier: true, elite: eliteWaves.includes(w) });
       tl.push({ t: t + 0.2, kind: 'radio', key: 'armada' });
-      t += form === 'bastion' ? 8 + rows * 1.35 : 9.5;
+      t += siege ? 10 + rows * 2 : form === 'bastion' ? 8 + rows * 1.35 : 9.5;
       continue;
     }
     if (swarms.includes(w) || walls.includes(w)) {
@@ -436,6 +445,7 @@ export function buildDaily(day) {
   const L = 10 + (hash32(day, 7) % 50);
   const def = modeDef(L, 'daily', 'Défi du jour · ' + mod.name, 'JOUR');
   def.daily = day; def.dailyMod = mod.id; def.fair = true; def.perks = true; def.endlessSeed = hash32(day, 31);
+  def.D.hp = def.D.bossHp = fairHp(def.D.prog);
   if (mod.id === 'vent' || mod.id === 'nuit') def.trait = mod.id;
   if (mod.id === 'vitesse') def.D.bspd *= 1.25;
   if (mod.id === 'verre') { def.glass = true; def.D.loot *= 2; }
@@ -464,32 +474,43 @@ export function buildWeeklyBoss(wk) {
   const B = weeklyBossOf(wk);
   const def = modeDef(40 + (wk % 40), 'wboss', 'Boss de la semaine', 'BOSS');
   def.fair = true; def.perks = true; def.wk = wk;
+  def.D.hp = def.D.bossHp = fairHp(def.D.prog);
   def.timeline.push({ t: 1.2, kind: 'radio', key: 'boss' }, { t: 1.6, kind: 'perk', title: 'PRÉPARE-TOI' }, { t: 1.8, kind: 'perk', title: 'ENCORE UNE' });
   def.timeline.push({ t: 3.5, kind: 'boss', arch: B.arch, mini: false, tier: 3, name: B.name });
   def.bossMusic = 'boss2'; def.kind = 'boss'; def.duration = 9999;
   return def;
 }
-// Événement de la semaine : un secteur spécial qui change chaque semaine
+// Rendez-vous de la semaine (un seul jour par semaine, voir economy/rdv.js) : le thème change chaque semaine,
+// le butin est doublé et un gardien du trésor attend à la fin (paliers Bronze → Diamant)
 export const WEEKLY = [
-  { id: 'or', name: 'Pluie d’or', desc: 'Butin ×2 et comètes dorées à volonté.', icon: '🪙' },
+  { id: 'or', name: 'Pluie d’or', desc: 'Butin ×3 et comètes dorées à volonté.', icon: '🪙' },
   { id: 'nuee', name: 'Nuée géante', desc: 'Des parades et des nuées deux fois plus denses.', icon: '👾' },
-  { id: 'elites', name: 'Élites en folie', desc: 'Les élites dorées pullulent : gemmes garanties.', icon: '👑' },
-  { id: 'colosse', name: 'Colosse doré', desc: 'Un colosse surpuissant garde un coffre astral.', icon: '🐉' },
+  { id: 'elites', name: 'Élites en folie', desc: 'Les élites pullulent : cristaux et gemmes à la pelle.', icon: '👑' },
+  { id: 'siege', name: 'Grand siège', desc: 'Des forteresses d’aliens entrent en figure et pilonnent sans relâche.', icon: '🏰' },
+  { id: 'colosse', name: 'Colosse doré', desc: 'Un colosse surpuissant garde le trésor.', icon: '🐉' },
 ];
 export function weekIndex(day) { return Math.floor((day + 3) / 7); }
 export function buildWeekly(Lbase, wk) {
   const ev = WEEKLY[wk % WEEKLY.length];
   const L = Math.max(6, Math.min(320, Lbase));
   const def = buildLevel(L, 0);
-  def.mode = 'weekly'; def.weekly = ev.id; def.code = 'EVT'; def.kindName = 'Événement : ' + ev.name; def.trait = null;
+  def.mode = 'weekly'; def.weekly = ev.id; def.code = 'RDV'; def.kindName = 'Rendez-vous : ' + ev.name; def.trait = null;
+  def.goal = { kind: 'rdv' }; def.siege = ev.id === 'siege';
   const rng = new RNG(hash32(wk, 4242));
   def.timeline = [];
   if (ev.id === 'nuee') { def.D.dens *= 1.6; }
-  if (ev.id === 'or') { def.D.loot *= 2; }
+  def.D.loot *= ev.id === 'or' ? 3 : 2;
   buildWaves(def, rng, 0, true);
   if (ev.id === 'or') for (let i = 0; i < 3; i++) def.timeline.push({ t: 12 + i * 30, kind: 'event', id: 'goldcomet' });
   if (ev.id === 'elites') def.timeline.forEach((e) => { if (e.kind === 'wave' && rng.chance(0.45)) e.elite = true; });
-  if (ev.id === 'colosse') { def.timeline = def.timeline.filter((e) => e.kind !== 'end'); def.timeline.splice(Math.floor(def.timeline.length * 0.5)); addBoss(def, rng, false); def.timeline[def.timeline.length - 1].tier = 3; def.bossMusic = 'boss2'; def.kind = 'boss'; }
+  def.timeline = def.timeline.filter((e) => e.kind !== 'end');
+  if (ev.id === 'colosse') {
+    def.timeline.splice(Math.floor(def.timeline.length * 0.5)); addBoss(def, rng, false);
+    Object.assign(def.timeline[def.timeline.length - 1], { tier: 3, name: 'Colosse doré' }); def.bossMusic = 'boss2'; def.kind = 'boss';
+  } else {
+    addBoss(def, rng, true);
+    Object.assign(def.timeline[def.timeline.length - 1], { tier: 2, name: 'Gardien du trésor' }); def.bossMusic = 'boss';
+  }
   def.timeline.sort((a, b) => a.t - b.t);
   def.duration = def.timeline.length ? def.timeline[def.timeline.length - 1].t + 6 : 60;
   return def;

@@ -22,6 +22,7 @@ import { dayNumber } from './engine/math.js';
 import { Game } from './game/game.js';
 import { app } from './app.js';
 import { ui, go, show, clearScreens, menuUpdate, menuDraw, initUINotifications, toast } from './ui/ui.js';
+import { rdvTriesLeft, rdvUseTry, rdvState, rdvTier, rdvReward, RDV_TIERS, rdvDayName, rdvCountdown } from './economy/rdv.js';
 import { pauseMenu, continueMenu, briefingMenu, perkMenu } from './ui/screens-main.js';
 import './ui/screens-meta.js';
 import './ui/screens-versus.js';
@@ -74,6 +75,13 @@ app.startLevel = (L, diff, boosts = {}) => {
 };
 // Modes spéciaux (survie infinie, ruée des colosses, événement de la semaine)
 app.startMode = (mode) => {
+  // Rendez-vous : seulement le jour J, et 3 essais
+  if (mode === 'weekly' && rdvTriesLeft() <= 0) {
+    const cd = rdvCountdown();
+    toast('Rendez-vous', cd.today ? 'Plus d’essai aujourd’hui : rendez-vous la semaine prochaine !' : `Le prochain Rendez-vous a lieu ${rdvDayName()} (${cd.text}).`, '📅', '#ffb43a');
+    return;
+  }
+  if (mode === 'weekly') rdvUseTry();
   ensureAudio(); clearScreens(); resetInput(); clearParticles();
   const Lb = Math.min(320, S.maxLevel);
   const def = mode === 'endless' ? buildEndless(Lb) : mode === 'rush' ? buildBossRush(Lb) : mode === 'daily' ? buildDaily(dayNumber()) : mode === 'wboss' ? buildWeeklyBoss(weekIndex(dayNumber())) : buildWeekly(Lb, weekIndex(dayNumber()));
@@ -187,11 +195,21 @@ function endMode(res) {
     line = `Colosses vaincus : ${k} / ${def.rush.length}`;
     best.n = Math.max(best.n, k);
   } else {
-    const wk = weekIndex(dayNumber());
-    if (!S.weekly) S.weekly = {};
-    if (victory && S.weekly.wk !== wk) { S.weekly.wk = wk; chest = 'astral'; bonus.gems = 10; line = 'Événement terminé : coffre astral gagné !'; }
-    else line = victory ? 'Événement déjà gagné cette semaine' : 'Retente ta chance !';
-    bonus.coins = victory ? 500 : 0;
+    // Rendez-vous : chaque palier atteint pour la première fois aujourd'hui est payé (on peut en gagner plusieurs d'un coup)
+    const R = rdvState(), pct = st.spawned ? st.primaryKills / st.spawned : 0;
+    const tier = rdvTier(pct, victory && !!g.bossDead);
+    const chests = [];
+    for (let i = R.best + 1; i <= tier; i++) {
+      const rw = rdvReward(i, def.L);
+      for (const k of ['coins', 'crystals', 'gems', 'parts']) if (rw[k]) bonus[k] += rw[k];
+      if (rw.chest) chests.push(rw.chest);
+      if (rw.shards) shardsN += rw.shards;
+    }
+    if (chests.length) chest = chests.length === 1 ? chests[0] : chests;
+    const left = rdvTriesLeft();
+    const tierTxt = tier >= 0 ? `${RDV_TIERS[tier].icon} Palier ${RDV_TIERS[tier].name}` : 'Aucun palier';
+    line = (tier > R.best ? tierTxt + ' atteint : récompenses gagnées !' : tier >= 0 ? tierTxt + ' (déjà obtenu aujourd’hui)' : 'Aucun palier atteint… (Bronze : 40 % de la Nuée)') + ` · Nuée abattue : ${Math.round(pct * 100)} % · ` + (left ? `encore ${left} essai${left > 1 ? 's' : ''}` : 'plus d’essai aujourd’hui');
+    R.best = Math.max(R.best, tier);
   }
   const shipUsed = (g && g.player && g.player.startId) || 'etincelle';
   const mUp = def.mode === 'duel' || def.mode === 'race' ? null : addMastery(shipUsed, st.primaryKills + (victory ? 40 : 10));

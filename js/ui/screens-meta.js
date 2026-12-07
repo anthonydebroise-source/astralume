@@ -4,7 +4,7 @@ import { SVG } from './icons.js';
 import { drawChest, drawWheel } from './art-ui.js';
 import { drawWheelLux } from './treasure-art.js';
 import { S, saveSoon, resetSave, save, storageName, exportSave, importSave } from '../economy/save.js';
-import { copier } from '../platform.js';
+import { copier, partager, adressePublique } from '../platform.js';
 import { SHIPS, SHIP_BY_ID, DRONES, DRONE_BY_ID, UPGRADES, RARITY, BOOSTS, CUR } from '../economy/data.js';
 import * as E from '../economy/economy.js';
 import { CHESTS, PITY, pityLeft, openChest, WHEEL, wheelCost, spinWheel, refreshWheel } from '../economy/gacha.js';
@@ -497,6 +497,14 @@ function achList() {
 }
 register('achievements', { build() { missionTab = 'ach'; setTimeout(() => go('missions', {}, false), 0); return h('div'); } });
 
+// QR code plein écran : un ami le flashe directement sur l'écran du téléphone
+export function showShareQr() {
+  modal([h('h2', { class: 'gold-t' }, 'Flashe-moi !'),
+    h('p', { class: 'center muted small' }, 'Ouvre l’appareil photo et vise ce code : le jeu s’ouvre directement.'),
+    h('img', { class: 'share-qr', src: 'assets/qr-partage.png', alt: 'QR code du jeu' }),
+    h('p', { class: 'center small', style: 'word-break:break-all;opacity:.75' }, adressePublique().replace(/^https?:\/\//, ''))]);
+}
+
 // ================= RÉGLAGES =================
 register('settings', {
   build() {
@@ -526,6 +534,15 @@ register('settings', {
         h('div', { class: 'setting' }, h('div', { class: 'lab' }, 'Compteur d’images/s', h('small', null, 'Affiché en bas de l’écran : vert = fluide (60), jaune = correct, rouge = trop lent → essayez Éco')), sw(!!s.fps, () => { s.fps = !s.fps; setFpsMeter(s.fps); saveSoon(); })),
         h('div', { class: 'setting' }, h('div', { class: 'lab' }, 'Tremblements d’écran'), sw(s.shake, () => { s.shake = !s.shake; cam.shakeOn = s.shake; saveSoon(); })),
         h('div', { class: 'setting' }, h('div', { class: 'lab' }, 'Vibrations', h('small', null, 'Impacts, explosions, colosse vaincu')), sw(s.haptics !== false, () => { s.haptics = s.haptics === false; setHaptics(s.haptics); if (s.haptics) haptic('break'); saveSoon(); }))),
+      h('div', { class: 'subtitle' }, 'Inviter des amis'),
+      h('div', { class: 'panel' }, h('p', { class: 'small', style: 'margin-top:0' }, 'Fais découvrir AstralFury : montre le QR code à flasher avec l’appareil photo, ou envoie le lien.'),
+        h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' },
+          btn('Montrer le QR code', 'gold small', () => { sfx.ui(); showShareQr(); }),
+          btn('Envoyer le lien', 'small', async () => {
+            const url = adressePublique();
+            const r = await partager({ title: 'AstralFury', text: 'Viens jouer à AstralFury, mon shoot’em up spatial ! Ça se joue direct sur le téléphone :', url });
+            if (r === 'indisponible') toast(await copier(url) ? 'Lien copié' : 'Lien du jeu', url, SVG.star, '#38f2ff');
+          }))),
       h('div', { class: 'subtitle' }, 'Achats'),
       h('div', { class: 'panel' }, h('p', { class: 'small', style: 'margin-top:0' }, isVip() ? '👑 Pass VIP actif : les récompenses des pubs sont immédiates.' : 'Les achats sont facultatifs : tout le jeu se joue sans payer.' + (CONFIG.iap.real ? '' : ' (mode test : achats simulés)')),
         h('div', { class: 'row', style: 'gap:8px' }, btn('Offres', 'small', () => go('offers')), btn('Restaurer mes achats', 'ghost small', async () => { const r = await restaurerAchats(); toast('Restauration', r.rendus.length ? `${r.rendus.length} achat(s) restauré(s).` : 'Aucun achat à restaurer sur ce compte.', SVG.star, '#38f2ff'); refresh(); }))),

@@ -1,5 +1,5 @@
 // Service worker : met tout le jeu en cache pour jouer hors ligne
-const VERSION = 'astralfury-202612050013';
+const VERSION = 'astralfury-202612071533';
 const ASSETS = [
   "./",
   "assets/aliens/asteroide-glow.png",
@@ -116,6 +116,7 @@ const ASSETS = [
   "assets/menus/hangar.jpg",
   "assets/menus/modes.jpg",
   "assets/menus/tresors.jpg",
+  "assets/qr-partage.png",
   "assets/ships/diapason-glow.png",
   "assets/ships/diapason.png",
   "assets/ships/essaim-glow.png",
@@ -173,6 +174,7 @@ const ASSETS = [
   "js/economy/gacha.js",
   "js/economy/mastery.js",
   "js/economy/quest.js",
+  "js/economy/rdv.js",
   "js/economy/save.js",
   "js/economy/season.js",
   "js/economy/unlocks.js",
@@ -225,6 +227,7 @@ const ASSETS = [
   "js/game/skins.js",
   "js/icon.js",
   "js/levels/ballets.js",
+  "js/levels/curve.js",
   "js/levels/formations.js",
   "js/levels/generator.js",
   "js/levels/worlds.js",

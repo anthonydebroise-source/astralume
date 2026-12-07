@@ -93,6 +93,7 @@ export const sfx = {
   missile() { if (!ok('mis', 0.12)) return; noise(0.18, 0.05, { type: 'bandpass', f: 900, f1: 3000, q: 1.5 }); },
   zap() { if (!ok('zap', 0.09)) return; osc('sawtooth', 2200, 300, 0.09, 0.03, { filt: 'bandpass', ff: 2500, q: 3 }); noise(0.06, 0.04, { type: 'highpass', f: 4000 }); },
   hit() { if (!ok('hit', 0.05)) return; noise(0.035, 0.05, { type: 'highpass', f: 2800 }); },
+  crit() { if (!ok('crit', 0.09)) return; osc('triangle', 2400, 3600, 0.05, 0.026); osc('sine', 1600, 2600, 0.09, 0.018); },
   warpIn() { if (!ok('warp', 0.08)) return; osc('sine', 180, 900, 0.22, 0.03); noise(0.25, 0.025, { type: 'bandpass', f: 600, f1: 3200, q: 2 }); },
   lock() { if (!ok('lock', 0.4)) return; osc('triangle', 660, 660, 0.16, 0.035); setTimeout(() => osc('triangle', 990, 990, 0.2, 0.03), 70); setTimeout(() => osc('sine', 1320, 1320, 0.3, 0.025), 140); },
   morph() { if (!ok('morph', 0.4)) return; osc('sine', 300, 1200, 0.5, 0.03, { filt: 'bandpass', ff: 900, q: 2 }); noise(0.4, 0.02, { type: 'bandpass', f: 1200, f1: 4000, q: 3 }); },

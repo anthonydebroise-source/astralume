@@ -208,7 +208,7 @@ export class Player {
     if (this.shield > 0) {
       this.shield--;
       this.inv = 1.2;
-      sfx.shieldBreak();
+      sfx.shieldBreak(); haptic('shield');
       fx.ring(this.x, this.y, 18, 90, 0.4, '#38f2ff', 4);
       for (let i = 0; i < 12; i++) { const a = rand(TAU); fx.spark(this.x, this.y, Math.cos(a) * 240, Math.sin(a) * 240, 0.35, 10, '#9ff6ff', 1.6); }
       g.cancelBullets({ x: this.x, y: this.y, r: 95 }, true);

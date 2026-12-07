@@ -635,7 +635,7 @@ export class Boss {
     this.AA = this.imgArt ? this.imgArt.AA : BOSS_ART[this.archId] || null;
     if (this.imgArt) this.art = this.imgArt;
     else if (this.AA) this.art = buildBossArt(this.archId, this.col, clamp(view.rs * this.sc, 1, 3));
-    const hs = g.D.hp * (this.mini ? 0.5 : 1) * (1 + this.tier * 0.15) * (g.def.L > 300 ? 1.2 : 1);
+    const hs = (g.D.bossHp ?? g.D.hp) * (this.mini ? 0.5 : 1) * (1 + this.tier * 0.15) * (g.def.L > 300 ? 1.2 : 1);
     for (const p of this.parts) { p.hp = p.max = p.max * hs; p.boss = this; if (p.rate) p.rate *= 1 - this.tier * 0.07; }
     if (this.mini && !this.imgArt) this.parts = this.parts.filter((p, i) => p.kind !== 'arm' || i % 2 === 0 || this.archId === 'worm');
     this.core = this.parts.find((p) => p.kind === 'core');
@@ -811,7 +811,8 @@ export class Boss {
     p.alive = false; p.hp = 0;
     if (p === this.core) {
       this.state = 'dying'; this.dieT = 2.2; this.st = 0;
-      g.slowmo(2.2, 0.35);
+      g.slowmo(2.6, 0.25); hitstop(0.12); flash('#ffffff', 0.55);
+      if (!this.mini) g.cinematic(p.x, p.y, 2.8);
       g.cancelBullets(null, true);
       g.clearHazards();
       this.rush = this.pounce = this.dashM = null;

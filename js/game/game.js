@@ -28,6 +28,16 @@ import { S } from '../economy/save.js';
 import { dronePower, ownsShip, ownsDrone } from '../economy/economy.js';
 import { SHIPS, DRONES, SHIP_BY_ID, DRONE_BY_ID } from '../economy/data.js';
 import { sfx } from '../audio/sfx.js';
+import { ring } from './patterns.js';
+
+// Élites : chacune a un trait qui change la façon de l'abattre
+export const ELITE_AFF = {
+  blindee: { name: 'BLINDÉE', desc: 'bouclier qui se recharge' },
+  furieuse: { name: 'FURIEUSE', desc: 'salves en anneau' },
+  gardienne: { name: 'GARDIENNE', desc: 'protège ses voisins' },
+  vivace: { name: 'VIVACE', desc: 'se régénère' },
+};
+const AFF_KEYS = Object.keys(ELITE_AFF);
 import { music } from '../audio/music.js';
 import { drawPart } from './art.js';
 import { drawAlienSculpt, hasAlienArt } from './alienart.js';
@@ -239,7 +249,7 @@ export class Game {
     this.combo = new Constellation(this);
     this.hud = new Hud(this);
     this.tl = def.timeline; this.ti = 0; this.dirT = 0; this.spawnQ = [];
-    this.state = 'play'; this.endT = 0; this.boss = null; this.timelineDone = false;
+    this.state = 'play'; this.endT = 0; this.boss = null; this.timelineDone = false; this.guards = []; this.guardsNext = [];
     this.scroll = def.planet ? 42 : 0;
     this.lastBeat = -1; this.lastHalf = -1; this.onBeat = false; this.onHalf = false;
     this.slowT = 0; this.slowK = 1;
@@ -267,6 +277,30 @@ export class Game {
   msg(text, color, size, dur, big) { this.hud.addMsg(text, color, size, dur, big); }
   radio(key) { const l = radioLine(key); if (l) this.hud.setRadio(l); }
   slowmo(t, k) { this.slowT = t; this.slowK = k; }
+  // Ralenti « cinéma » : zoom vers un point, bandes noires, temps ralenti (mort d'un colosse)
+  cinematic(x, y, dur = 2.6) { this.cine = { t: 0, dur, x, y }; }
+  tickCine(rawDt) {
+    const c = this.cine, el = ctx.canvas;
+    if (!c) return;
+    c.t += rawDt;
+    const k = c.t >= c.dur ? 0 : Math.min(1, c.t / 0.3, (c.dur - c.t) / 0.6);
+    c.k = k;
+    if (k <= 0) { el.style.transform = ''; this.cine = null; return; }
+    const z = 1 + 0.16 * k * k * (3 - 2 * k);
+    el.style.transformOrigin = `${c.x.toFixed(0)}px ${c.y.toFixed(0)}px`;
+    el.style.transform = `scale(${z.toFixed(4)})`;
+  }
+  drawCine() {
+    const c = this.cine; if (!c || !c.k) return;
+    // le canevas est agrandi (zoom CSS autour de c.x, c.y) : on place les bandes pour qu'elles tombent pile sur les bords de l'écran
+    const el = ctx.canvas, W = el.width, H = el.height, dpr = W / (el.clientWidth || W);
+    const z = 1 + 0.16 * c.k * c.k * (3 - 2 * c.k), Hc = H / dpr, bh = Hc * 0.075 * c.k;
+    const top = c.y + (bh - c.y) / z, bot = c.y + (Hc - bh - c.y) / z;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1; ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, W, Math.max(0, top) * dpr); ctx.fillRect(0, bot * dpr, W, H - bot * dpr);
+    baseT();
+  }
   lineFx(x1, y1, x2, y2, c, life, w) { this.lines.push({ x1, y1, x2, y2, c, life, max: life, w }); }
   coinMul() { return this.events.coinMul(); }
   progress() {
@@ -295,7 +329,14 @@ export class Game {
     if (T.init) T.init(e, this, o);
     if (!e.max) e.max = e.hp;
     if (T.cls !== 'xs' && !e.ground) e.scale = 1.2;
-    if (e.elite) { e.hp *= 4; e.max = e.hp; e.scale *= 1.25; e.lootMul = 5; this.stats.eliteSpawned++; }
+    if (e.elite) {
+      e.hp *= 4; e.max = e.hp; e.scale *= 1.25; e.lootMul = 6; this.stats.eliteSpawned++;
+      e.aff = o.aff || AFF_KEYS[Math.floor(Math.random() * AFF_KEYS.length)];
+      e.lastHitT = -9;
+      if (e.aff === 'blindee') { e.esh = e.eshMax = e.max * 0.6; }
+      if (e.aff === 'furieuse') e.salvoT = rand(2.2, 3.2);
+      if (e.primary && !(this.affSeen ||= new Set()).has(e.aff)) { this.affSeen.add(e.aff); this.later(0.9, () => { if (!e.dead) this.msg('ÉLITE ' + ELITE_AFF[e.aff].name + ' : ' + ELITE_AFF[e.aff].desc, '#ffd23f', 13, 1.3); }); }
+    }
     if (o.carrier) e.carrier = o.carrier;
     if (o.nova) e.nova = true;
     if (o.primary) this.stats.spawned++;
@@ -522,13 +563,25 @@ export class Game {
       let d = dmg;
       if (!silent && Math.random() < this.player.crit) d *= 2;
       const ok = t.boss.hit(t, d, x, y);
-      if (ok && !silent && Math.random() < 0.5) hitSpark(x, y, '#ffd27a');
+      if (ok && !silent && d > dmg) this.critFx(x, y, true);
+      else if (ok && !silent && Math.random() < 0.5) hitSpark(x, y, '#ffd27a');
       if (ok) this.bossDamageSound();
       return ok;
     }
     return this.hitEnemy(t, dmg, x, y, silent);
   }
   bossDamageSound() { if (Math.random() < 0.3) sfx.hit(); }
+  // Coup critique : éclat doré, petit anneau et mention « CRITIQUE » (limité pour ne pas saturer l'écran)
+  critFx(x, y, big) {
+    hitSpark(x, y, '#ffd23f');
+    if (this.t - (this.lastCritT || -9) < (big ? 0.2 : 0.3)) return;
+    this.lastCritT = this.t;
+    fx.flash(x, y, big ? 34 : 24, 0.16, '#ffd23f');
+    fx.ring(x, y, 3, big ? 30 : 20, 0.24, '#ffd23f', 2);
+    for (let i = 0; i < 5; i++) { const a = rand(TAU); fx.spark(x, y, Math.cos(a) * 240, Math.sin(a) * 240, 0.22, 9, '#fff3b0', 1.4); }
+    fx.text(x + rand(-10, 10), y - 14, big ? 'CRITIQUE !' : 'CRIT !', '#ffb43d', big ? 15 : 12, 0.6, -70);
+    sfx.crit();
+  }
   hitEnemy(e, dmg, x = e.x, y = e.y, silent = false) {
     if (e.dead || e.hidden) return false;
     if (e.T.invul) { if (!silent) deflect(x, y); return false; }
@@ -536,7 +589,15 @@ export class Game {
     // entrée en scène : un alien qui vient d'apparaître encaisse moins (35 % → 100 % en 0,8 s), le temps de finir son entrée
     if (!e.child && e.seenT !== undefined) { const age = this.t - e.seenT; if (age < 0.8) d *= 0.35 + 0.65 * (age / 0.8); }
     if (e.armorMul !== undefined && e.armorMul < 1 && !silent && Math.random() < 0.2) { deflect(x, y); }
-    if (!silent && Math.random() < this.player.crit) { d *= 2; if (Math.random() < 0.3) fx.text(x, y - 8, 'CRIT', '#ffd23f', 10, 0.5); }
+    if (!silent && Math.random() < this.player.crit) { d *= 2; this.critFx(x, y, e.elite || e.T.cls === 'l'); }
+    if (this.guards.length && !e.elite) for (const gd of this.guards) if (!gd.dead && dist2(gd.x, gd.y, e.x, e.y) < 95 * 95) { d *= 0.5; if (!silent && Math.random() < 0.15) deflect(x, y); break; }
+    e.lastHitT = this.t;
+    if (e.esh > 0) {
+      const a = Math.min(e.esh, d); e.esh -= a; d -= a; e.flash = 0.05;
+      if (e.esh <= 0) { fx.ring(e.x, e.y, e.r * e.scale, e.r * e.scale + 30, 0.35, '#ffe27a', 3); for (let i = 0; i < 8; i++) { const k = rand(TAU); fx.spark(e.x, e.y, Math.cos(k) * 200, Math.sin(k) * 200, 0.3, 8, '#ffe27a', 1.3); } sfx.shieldBreak(); this.msg('BOUCLIER BRISÉ !', '#ffe27a', 12, 0.8); }
+      else if (!silent && Math.random() < 0.4) hitSpark(x, y, '#ffe27a');
+      if (d <= 0) return true;
+    }
     if (e.armor > 0) {
       e.armor -= d * 0.6; d *= 0.15;
       if (e.armor <= 0) {
@@ -585,8 +646,8 @@ export class Game {
     if (e.nova) this.dropPickup('nova', e.x, e.y);
     if (e.elite) {
       this.stats.elites++;
-      this.dropPickup('crystals', e.x, e.y, 3);
-      if (Math.random() < 0.35 + this.diff * 0.15) this.dropPickup('gems', e.x, e.y);
+      this.dropPickup('crystals', e.x, e.y, 3 + Math.floor(this.def.L / 40));
+      if (Math.random() < 0.45 + this.diff * 0.15) this.dropPickup('gems', e.x, e.y);
       if (Math.random() < 0.5) this.dropPickup('power', e.x, e.y + 10);
       fx.text(e.x, e.y - 24, 'ÉLITE !', '#ffd23f', 16);
       sfx.gem();
@@ -897,6 +958,11 @@ export class Game {
     if (g.kind === 'time') return `${Math.min(g.n, this.goalKills)} / ${g.n} ALIENS · ${Math.max(0, g.limit - this.stats.time).toFixed(1)} s`;
     if (g.kind === 'hunt') return `ÉLITES ABATTUES : ${this.stats.elites} / ${g.n}`;
     if (g.kind === 'survive') return `SURVIVRE : ${Math.max(0, g.limit - this.dirT).toFixed(1)} s`;
+    if (g.kind === 'rdv') {
+      const pct = this.stats.spawned ? this.stats.primaryKills / this.stats.spawned : 0, P = Math.round(pct * 100);
+      const next = pct < 0.4 ? '🥉 à 40 %' : pct < 0.7 ? '🥈 à 70 %' : '🥇 gardien';
+      return `NUÉE ABATTUE : ${P} % · ${next}`;
+    }
     return null;
   }
   checkEnd(dt) {
@@ -955,10 +1021,11 @@ export class Game {
     const res = { victory, stars: this.computeStars(victory), stats: this.stats, def: this.def, revives: this.revives };
     if (this.onEnd) this.onEnd(res);
   }
-  quit() { this.finished = true; sfx.laser(false); }
+  quit() { this.finished = true; sfx.laser(false); if (this.cine) { this.cine.t = 99; this.tickCine(0); } }
 
   // ================= Mise à jour =================
   update(rawDt) {
+    if (this.cine) this.tickCine(rawDt); // le zoom du ralenti se termine toujours, même en pause ou en fin de partie
     if (this.paused || this.state === 'dead' || this.finished) { if (this.state === 'dead' || this.paused) { this.bg.update(rawDt * 0.2); } return; }
     let dt = rawDt;
     if (cam.hitstop > 0) { cam.hitstop -= rawDt; dt *= 0.1; }
@@ -1064,6 +1131,7 @@ export class Game {
   }
   updateEnemies(dt) {
     const p = this.player, top = view.safeT;
+    this.guardsNext = [];
     for (const e of this.enemies) {
       if (e.dead) continue;
       e.t += dt; e.flash -= dt;
@@ -1071,6 +1139,7 @@ export class Game {
       const T = e.T;
       if (T.update) T.update(e, this, dt);
       if (e.dead) continue;
+      if (e.aff) this.eliteTick(e, dt);
       const out = updatePath(e, dt, this) || e.gone;
       if (out) { e.dead = true; e.escaped = true; if (e.elite && e.primary && !e.ground) this.msg('L’élite s’est enfuie…', '#ffd23f', 14, 1.2); continue; }
       if (T.fire && !this.def.noFire && e.entered && !e.hidden && !e.path.calm && e.y > top + 12 && e.y < view.h * 0.72 && p.alive && this.state === 'play') {
@@ -1085,7 +1154,18 @@ export class Game {
         if (dist2(e.x, e.y, p.x, p.y) < rr * rr) { p.hurt(); if (!T.invul) this.hitEnemy(e, 25 * this.D.hp, e.x, e.y, true); }
       }
     }
+    this.guards = this.guardsNext;
     let j = 0; for (const e of this.enemies) if (!e.dead) this.enemies[j++] = e; this.enemies.length = j;
+  }
+  eliteTick(e, dt) {
+    if (e.aff === 'gardienne') this.guardsNext.push(e);
+    const calm = this.t - e.lastHitT;
+    if (e.aff === 'blindee' && e.esh < e.eshMax && calm > 3) e.esh = Math.min(e.eshMax, e.esh + e.eshMax * 0.3 * dt);
+    if (e.aff === 'vivace' && e.hp < e.max && calm > 1.5) { e.hp = Math.min(e.max, e.hp + e.max * 0.08 * dt); if (Math.random() < dt * 14) fx.spark(e.x + rand(-12, 12), e.y + rand(-12, 12), 0, -60, 0.4, 6, '#7dffa0'); }
+    if (e.aff === 'furieuse' && e.entered && !e.hidden && !this.def.noFire && e.y > view.safeT + 20 && e.y < view.h * 0.6 && this.player.alive && this.state === 'play') {
+      e.salvoT -= dt;
+      if (e.salvoT <= 0) { ring(this, e.x, e.y, 10 + this.diff * 2, 115 * this.D.bspd, rand(TAU), 'orb'); fx.ring(e.x, e.y, 6, 44, 0.3, '#ff7a3c', 3); sfx.shot(1); e.salvoT = rand(2.8, 3.6); }
+    }
   }
   updateEB(dt) {
     const p = this.player, W = view.w, H = view.h;
@@ -1268,6 +1348,7 @@ export class Game {
     this.hud.draw();
     this.drawEB(); // tirs ennemis tout en haut : jamais cachés par un message, le bandeau de Lyra ou le bouton Spéciale
     if (this.vs) this.vs.drawHud(this);
+    this.drawCine();
     drawFlash();
   }
   drawGlows(ground, k = 1) {
@@ -1399,6 +1480,7 @@ export class Game {
         ctx.strokeStyle = e.nova ? `hsl(${(this.t * 300) % 360},100%,65%)` : e.elite ? '#ffd23f' : e.leader ? '#9ff6ff' : '#ff9d3c';
         ctx.lineWidth = 2; ctx.setLineDash([6, 5]); ctx.lineDashOffset = -this.t * 30;
         ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+        if (e.aff) this.drawAffix(e, r);
       }
       if (e.stun > 0) { ctx.globalAlpha = 0.6; ctx.strokeStyle = '#9fe8ff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(e.x, e.y, e.r * e.scale + 4, 0, TAU); ctx.stroke(); }
     }
@@ -1409,7 +1491,34 @@ export class Game {
       const w = Math.max(24, e.r * e.scale * 1.6), y = e.y - e.r * e.scale - 9;
       ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(e.x - w / 2 - 1, y - 1, w + 2, 4);
       ctx.fillStyle = e.elite ? '#ffd23f' : '#ff6a8a'; ctx.fillRect(e.x - w / 2, y, w * Math.max(0, e.hp / e.max), 2);
+      if (e.esh > 0) { ctx.fillStyle = '#fff3b0'; ctx.fillRect(e.x - w / 2, y - 3, w * e.esh / e.eshMax, 1.5); }
     }
+    ctx.font = '800 8px "Avenir Next",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    for (const e of this.enemies) {
+      if (e.dead || !e.aff || e.ground !== ground || e.y < view.safeT) continue;
+      const y = e.y - e.r * e.scale - 12;
+      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillText(ELITE_AFF[e.aff].name, e.x + 0.8, y + 0.8);
+      ctx.fillStyle = e.aff === 'vivace' ? '#9dffb8' : e.aff === 'furieuse' ? '#ffb07a' : '#ffe27a'; ctx.fillText(ELITE_AFF[e.aff].name, e.x, y);
+    }
+  }
+  drawAffix(e, r) {
+    const t = this.t;
+    if (e.aff === 'blindee' && e.esh > 0) {
+      const k = e.esh / e.eshMax; ctx.globalAlpha = 0.35 + 0.5 * k; ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 1.5 + 2 * k;
+      ctx.beginPath(); for (let i = 0; i <= 6; i++) { const a = t * 0.8 + (i / 6) * TAU, R = r + 5; if (i) ctx.lineTo(e.x + Math.cos(a) * R, e.y + Math.sin(a) * R); else ctx.moveTo(e.x + Math.cos(a) * R, e.y + Math.sin(a) * R); } ctx.stroke();
+      ctx.globalAlpha = 0.12 * k; ctx.fillStyle = '#ffe27a'; ctx.fill();
+    } else if (e.aff === 'gardienne') {
+      const pu = 0.5 + 0.5 * Math.sin(t * 3);
+      ctx.globalAlpha = 0.12 + 0.1 * pu; ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, 95, 0, TAU); ctx.stroke();
+      ctx.globalAlpha = 0.35; ctx.lineWidth = 1;
+      for (const o of this.enemies) { if (o === e || o.dead || o.elite || o.ground) continue; if (dist2(o.x, o.y, e.x, e.y) < 95 * 95) { ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(o.x, o.y); ctx.stroke(); } }
+    } else if (e.aff === 'furieuse' && e.salvoT < 0.7) {
+      const k = 1 - e.salvoT / 0.7; ctx.globalAlpha = 0.3 + 0.6 * k; ctx.strokeStyle = '#ff7a3c'; ctx.lineWidth = 2 + 3 * k;
+      ctx.beginPath(); ctx.arc(e.x, e.y, r + 14 * (1 - k), 0, TAU); ctx.stroke();
+    } else if (e.aff === 'vivace' && e.hp < e.max && this.t - e.lastHitT > 1.5) {
+      ctx.globalAlpha = 0.4 + 0.3 * Math.sin(t * 8); ctx.strokeStyle = '#7dffa0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, r + 3, 0, TAU); ctx.stroke();
+    }
+    ctx.globalAlpha = 0.9;
   }
   drawPB() {
     // un tir orienté laisse le repère tourné (setRT) : on le remet à zéro avant chaque tir dessiné en coordonnées d'écran

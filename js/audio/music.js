@@ -53,13 +53,56 @@ const SONGS = {
     chords: [[0, 3, 7, 10], [-4, 0, 3, 7], [3, 7, 10, 14], [-2, 2, 5], [0, 3, 7, 10], [-4, 0, 3, 7], [5, 8, 12, 15], [7, 10, 14]],
     melody: mel(['0.6:12 6.2:10 8.8:7', '0.4:5 4.4:7 8.6:8 14.2:7', '0.6:3 6.2:5 8.4:7 12.4:10', '0.12:12 12.4:10',
       '0.6:15 6.2:14 8.8:12', '0.4:10 4.4:12 8.8:8', '0.6:7 6.2:5 8.8:3', '0.8:2 8.8:5']) },
+  // ===== Un morceau par monde (chaque monde a désormais sa propre musique) =====
+  // Marais : ré dorien, shuffle lent, walking bass, mélodie « blues » avec la note bleue
+  swamp: { bpm: 96, root: 50, drums: 'shuffle', bass: 'walk', arp: 'chill8', lead: 'square',
+    chords: [[0, 3, 7, 10], [5, 9, 12, 15], [0, 3, 7, 10], [7, 10, 14], [-4, 0, 3, 7], [-2, 2, 5], [0, 3, 7, 10], [-5, -1, 2, 5]],
+    melody: mel(['0.3:12 3.1:10 4.2:12 6.2:15 8.6:12 14.2:10', '0.2:9 2.2:10 4.4:12 8.4:14 12.4:12', '0.3:15 3.1:14 4.2:12 6.2:10 8.2:12 10.2:6 12.4:7', '0.8:5 8.2:7 10.2:10 12.4:12',
+      '0.3:15 3.1:17 4.4:19 8.2:17 10.2:15 12.4:12', '0.4:14 4.2:12 6.2:10 8.8:9', '0.3:12 3.1:10 4.2:7 6.2:6 8.4:5 12.4:3', '0.8:4 8.8:7']) },
+  // Récif : fa lydien, rêveur, flûte et basse ronde
+  reef: { bpm: 102, root: 53, drums: 'half', bass: 'sub', arp: 'chill8', lead: 'flute', intro: 1,
+    chords: [[0, 4, 7, 11], [2, 6, 9], [-1, 2, 6, 9], [4, 7, 11, 14], [-3, 0, 4, 7], [2, 6, 9], [-5, -1, 2, 6], [-5, -1, 2]],
+    melody: mel(['0.6:12 6.2:11 8.8:16', '0.4:14 4.4:18 8.8:14', '0.6:11 6.2:9 8.4:7 12.4:11', '0.12:12 12.4:14',
+      '0.4:16 4.4:19 8.6:18 14.2:16', '0.4:14 4.4:18 8.8:21', '0.6:19 6.2:18 8.4:14 12.4:11', '0.16:12']),
+    counter: mel(['0.16:4', '0.16:6', '0.16:2', '0.16:7', '0.16:4', '0.16:6', '0.16:2', '0.16:-1']) },
+  // Volcan : la phrygien, lourd, tambours tribaux et basse en octaves
+  volcano: { bpm: 138, root: 45, drums: 'tribal', bass: 'octave', arp: 'gate16', lead: 'saw',
+    chords: [[0, 3, 7], [1, 5, 8], [0, 3, 7], [-2, 2, 5], [-4, 0, 3], [1, 5, 8], [0, 3, 7], [-5, -1, 2]],
+    melody: mel(['0.2:12 2.2:13 4.4:12 8.2:15 10.2:13 12.4:12', '0.4:10 4.4:8 8.8:7', '0.2:12 2.2:13 4.4:15 8.2:17 10.2:15 12.4:13', '0.6:12 6.2:10 8.8:13',
+      '0.2:19 2.2:20 4.4:19 8.2:17 10.2:15 12.4:13', '0.4:15 4.4:17 8.8:13', '0.2:12 2.2:13 4.2:15 6.2:13 8.4:12 12.4:10', '0.8:11 8.8:7']) },
+  // Ruche : do# mineur, bourdonnements chromatiques, arpège en 3 contre 4 (polyrythmie d'insecte)
+  hive: { bpm: 124, root: 49, drums: 'four', bass: 'groove', arp: 'tri3', lead: 'square',
+    chords: [[0, 3, 7], [1, 5, 8], [0, 3, 7], [-1, 3, 6], [-4, 0, 3], [-3, 1, 4], [0, 3, 7], [-1, 2, 6]],
+    melody: mel(['0.1:12 1.1:13 2.1:12 3.1:11 4.4:12 8.2:15 10.2:14 12.4:12', '0.1:13 1.1:14 2.1:13 3.1:12 4.4:13 8.8:8', '0.1:12 1.1:13 2.1:12 3.1:11 4.4:12 8.2:16 10.2:15 12.4:19', '0.4:18 4.4:15 8.8:11',
+      '0.2:15 2.2:16 4.2:15 6.2:12 8.4:19 12.4:16', '0.2:15 2.2:13 4.4:12 8.8:9', '0.1:12 1.1:13 2.1:15 3.1:16 4.4:19 8.2:18 10.2:16 12.4:15', '0.8:14 8.8:11']) },
+  // Dunes : ré « hijaz » (phrygien dominant), oud pincé, tambours du désert
+  dunes: { bpm: 112, root: 50, drums: 'tribal', bass: 'groove', arp: 'updown8', lead: 'oud',
+    chords: [[0, 4, 7], [1, 5, 8], [0, 4, 7], [-2, 1, 5], [-7, -4, 0], [1, 5, 8], [0, 4, 7], [0, 4, 7, 10]],
+    melody: mel(['0.2:12 2.1:13 3.1:16 4.4:17 8.2:16 10.2:13 12.4:12', '0.3:13 3.1:12 4.4:10 8.8:12', '0.2:19 2.1:20 3.1:19 4.4:17 8.2:16 10.2:17 12.4:19', '0.6:20 6.2:19 8.8:16',
+      '0.2:24 2.1:25 3.1:24 4.4:22 8.2:20 10.2:19 12.4:17', '0.4:16 4.2:17 6.2:16 8.8:13', '0.2:12 2.2:13 4.2:16 6.2:17 8.4:19 12.4:16', '0.8:13 8.8:12']) },
+  // Abysse quantique : si mineur, rythmique « glitch », cloches FM et arpège imprévisible
+  quantum: { bpm: 132, root: 47, drums: 'glitch', bass: 'drive', arp: 'random', lead: 'fm',
+    chords: [[0, 3, 7], [-4, 0, 3], [-7, -4, 0], [-5, -1, 2], [0, 3, 7], [3, 7, 10], [1, 5, 8], [-5, -1, 3]],
+    melody: mel(['0.2:12 2.2:14 4.2:16 6.2:18 8.4:19 12.4:15', '0.3:12 3.1:14 4.4:15 8.8:11', '0.2:12 2.2:14 4.2:16 6.2:18 8.2:20 10.2:18 12.4:22', '0.6:20 6.2:18 8.8:14',
+      '0.2:24 2.2:22 4.2:20 6.2:18 8.4:19 12.4:15', '0.4:16 4.4:12 8.8:15', '0.2:13 2.2:17 4.2:20 6.2:17 8.4:13 12.4:10', '0.8:11 8.8:15']) },
+  // Champignons : sol majeur, fantaisie, cloches et arpège qui éclot
+  spores: { bpm: 100, root: 55, drums: 'half', bass: 'long', arp: 'bloom', lead: 'bell', intro: 1,
+    chords: [[0, 4, 7], [-3, 0, 4], [5, 9, 12], [-5, -1, 2], [0, 4, 7], [4, 7, 11], [2, 5, 9], [-5, -1, 2, 5]],
+    melody: mel(['0.2:12 2.2:16 4.2:19 6.2:16 8.4:21 12.4:19', '0.4:16 4.2:15 6.2:16 8.8:12', '0.2:17 2.2:21 4.2:24 6.2:21 8.4:19 12.4:17', '0.6:14 6.2:12 8.8:11',
+      '0.2:12 2.2:16 4.2:19 6.2:24 8.4:23 12.4:21', '0.4:19 4.2:18 6.2:19 8.8:23', '0.2:21 2.2:19 4.2:17 6.2:14 8.4:12 12.4:11', '0.8:12 8.8:7']) },
+  // Cœur de la Nuée : do mineur harmonique, marche épique avec contre-chant
+  heart: { bpm: 120, root: 48, drums: 'march', bass: 'pump', arp: 'up16', lead: 'saw', form: [3, 1, 3, 2],
+    chords: [[0, 3, 7], [-4, 0, 3], [5, 8, 12], [-5, -1, 2], [0, 3, 7], [3, 7, 10], [-4, 0, 3], [-5, -1, 2, 5]],
+    melody: mel(['0.6:12 6.2:11 8.4:12 12.4:15', '0.6:12 6.2:8 8.8:7', '0.6:17 6.2:15 8.4:17 12.4:20', '0.12:19 12.4:23',
+      '0.6:24 6.2:23 8.4:24 12.4:27', '0.6:26 6.2:22 8.8:19', '0.4:20 4.4:24 8.4:23 12.4:20', '0.16:19']),
+    counter: mel(['0.8:3 8.8:7', '0.8:0 8.8:3', '0.8:5 8.8:8', '0.8:2 8.8:-1', '0.8:3 8.8:7', '0.8:7 8.8:10', '0.8:3 8.8:0', '0.8:-1 8.8:2']) },
 };
 // Morceau par nom de piste (monde) avec transposition et tempo propres
 const TRACKS = {
   title: ['astral', 0, 0], menu: ['astral', 0, 0],
-  nebula: ['hero', 0, 0], coral: ['groove', 0, 0], amber: ['dark', 2, 0], swamp: ['dark', -1, -4], glacier: ['bright', 0, 0],
-  reef: ['hero', 3, -2], volcano: ['dark', 0, 4], hive: ['dark', 5, -2], dunes: ['groove', 2, 4], quantum: ['hero', -2, 4],
-  spores: ['bright', -3, -4], heart: ['boss', 3, -6], boss: ['boss', 0, 0], boss2: ['boss', 3, -6], bonus: ['bright', 5, 6], challenge: ['dark', 3, 6],
+  nebula: ['hero', 0, 0], coral: ['groove', 0, 0], amber: ['dark', 2, 0], swamp: ['swamp', 0, 0], glacier: ['bright', 0, 0],
+  reef: ['reef', 0, 0], volcano: ['volcano', 0, 0], hive: ['hive', 0, 0], dunes: ['dunes', 0, 0], quantum: ['quantum', 0, 0],
+  spores: ['spores', 0, 0], heart: ['heart', 0, 0], boss: ['boss', 0, 0], boss2: ['boss', 3, -6], bonus: ['bright', 5, 6], challenge: ['dark', 3, 6],
 };
 
 const N = (m) => 440 * Math.pow(2, (m - 69) / 12);
@@ -202,7 +245,7 @@ export const music = {
     // 2 = pont (écho du thème, notes longues seulement), 3 = refrain. Le thème ne tourne donc pas en boucle.
     // refrain : accords plaqués sur les contretemps + contre-chant grave (plus de corps, plus d'élan)
     if (S.stabs && phase === 3 && !brk && !intro && st % 4 === 2) for (const m of chord) lead('pluck', t, m + 12, sd * 0.9, L.arp, 0.32);
-    if (S.counter && phase === 3 && bar >= 1) { const ms = b8 * 16 + st; for (const [s0, len, semi] of S.counter) if (s0 === ms) lead('square', t, root + semi, len * sd * 0.92, L.lead, 0.42); }
+    if (S.counter && phase === 3 && bar >= 1) { const ms = b8 * 16 + st; for (const [s0, len, semi] of S.counter) if (s0 === ms) lead(S.lead === 'flute' ? 'flute' : 'square', t, root + semi, len * sd * 0.92, L.lead, 0.42); }
     // Arpège : présent surtout quand le thème se tait, motif qui change d'une section à l'autre
     const arpStyle = phase === 2 ? (S.arp === 'gate16' ? 'gate16' : 'chill8') : S.arp;
     if (phase === 0 || phase === 2 || st % 2 === 0) arp(arpStyle, st, t, chord, sd, L.arp, step, phase === 1 || phase === 3 ? 0.55 : 1);
@@ -212,7 +255,7 @@ export const music = {
       for (const [s0, len, semi] of S.melody) {
         if (s0 !== ms) continue;
         if (phase === 3) lead(S.lead, t, root + lo + semi, len * sd * 0.95, L.lead, 1);
-        else if (phase === 1) lead(S.lead === 'bell' ? 'bell' : 'pluck', t, root + lo + semi, len * sd * 0.9, L.lead, 0.75);
+        else if (phase === 1) lead(SOFT.has(S.lead) ? S.lead : 'pluck', t, root + lo + semi, len * sd * 0.9, L.lead, 0.75);
         else if (phase === 2 && len >= 4 && !S.hard) lead('bell', t, root + semi, len * sd, L.lead, 0.55);
       }
     }
@@ -220,6 +263,7 @@ export const music = {
 };
 
 // ---------- Instruments ----------
+const SOFT = new Set(['bell', 'flute', 'oud', 'fm']);
 function env(g, t, a, peak, hold, rel) {
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(peak, t + a);
@@ -251,6 +295,9 @@ function bassLine(style, st, t, r, chord, sd, dest, b8) {
   else if (style === 'groove') { const pat = { 0: 0, 3: 0, 6: 12, 8: 7, 10: 0, 11: 10, 14: 12 }; if (pat[st] !== undefined) bassNote(t, r + pat[st], sd * (st === 0 ? 2.5 : 1.4), dest); }
   else if (style === 'drive') { bassNote(t, r + (st === 14 && b8 % 2 ? 12 : 0), sd * 0.9, dest); }
   else if (style === 'long') { if (st === 0) bassNote(t, r, sd * 12, dest, true); if (st === 12) bassNote(t, r + 7, sd * 4, dest, true); }
+  else if (style === 'walk') { if (st % 4 === 0) bassNote(t, r + [0, 7, 12, b8 % 2 ? 10 : 9][st / 4], sd * 3.4, dest, true); }
+  else if (style === 'octave') { bassNote(t, r + (st % 2 ? 12 : 0), sd * 0.8, dest); }
+  else if (style === 'sub') { if (st === 0) bassNote(t, r, sd * 7.5, dest, true); if (st === 8) bassNote(t, r + (b8 % 2 ? 5 : 7), sd * 7.5, dest, true); }
 }
 function arp(style, st, t, chord, sd, dest, step, vel = 1) {
   const tones = [chord[0], chord[1], chord[2], chord[0] + 12, chord[1] + 12, chord[2] + 12, chord[0] + 24];
@@ -259,12 +306,16 @@ function arp(style, st, t, chord, sd, dest, step, vel = 1) {
   else if (style === 'updown8') { if (st % 2 === 0) m = tones[[0, 1, 2, 3, 4, 3, 2, 1][(st / 2) % 8]]; }
   else if (style === 'gate16') m = (st % 4 === 3 ? chord[1] : chord[0]) + 12 + (st % 8 === 6 ? 7 : 0);
   else if (style === 'chill8') { if (st % 2 === 0) m = tones[[0, 2, 4, 1, 3, 5, 2, 4][(st / 2) % 8]] + 12; }
+  else if (style === 'tri3') m = tones[step % 3] + 12 + (step % 12 === 9 ? 12 : 0); // 3 contre 4
+  else if (style === 'random') { const hh = Math.imul(step + 7, 2654435761) >>> 0; if (hh % 3) m = tones[hh % 7] + (hh % 5 === 0 ? 12 : 0); }
+  else if (style === 'bloom') { if (st % 4 === 0) m = tones[[0, 3, 1, 4][st / 4]] + 12; }
   if (m === null) return;
   const c = A.ctx;
   const f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 2;
   f.frequency.setValueAtTime(style === 'chill8' ? 1800 : 2000, t); f.frequency.exponentialRampToValueAtTime(380, t + sd * 1.4);
-  const g = c.createGain(); env(g, t, 0.005, (style === 'gate16' ? 0.042 : 0.05) * vel * (0.85 + Math.random() * 0.25), 0.01, sd * 1.3);
-  osc(style === 'chill8' ? 'triangle' : 'sawtooth', N(m), t, sd * 1.5, f);
+  const soft = style === 'chill8' || style === 'bloom', long = style === 'bloom' ? 3 : 1;
+  const g = c.createGain(); env(g, t, 0.005, (style === 'gate16' || style === 'tri3' ? 0.042 : style === 'random' ? 0.038 : 0.05) * vel * (0.85 + Math.random() * 0.25), 0.01, sd * 1.3 * long);
+  osc(soft ? 'triangle' : style === 'random' ? 'square' : 'sawtooth', N(m), t, sd * 1.5 * long, f);
   f.connect(g); g.connect(dest);
 }
 function lead(kind, t, m, dur, dest, vel) {
@@ -276,6 +327,34 @@ function lead(kind, t, m, dur, dest, vel) {
     env(g, t, 0.005, 0.11 * vel, 0.02, Math.max(0.6, dur));
     f.frequency.value = 6000;
     osc('sine', N(m), t, dur + 1, f); const h = c.createGain(); h.gain.value = 0.35; h.connect(f); osc('sine', N(m) * 3.01, t, 0.6, h);
+    return;
+  }
+  if (kind === 'flute') {
+    // flûte : attaque douce, souffle, vibrato
+    env(g, t, 0.06, 0.1 * vel, Math.max(0.08, dur - 0.08), 0.25);
+    f.frequency.value = 3200;
+    const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 5; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(dur > 0.3 ? 12 : 0, t + Math.min(0.5, dur));
+    lfo.connect(lg); lfo.start(t); lfo.stop(t + dur + 0.4);
+    const o = osc('sine', N(m), t, dur + 0.3, f); lg.connect(o.detune);
+    const h2 = c.createGain(); h2.gain.value = 0.18; h2.connect(f); osc('triangle', N(m) * 2, t, dur + 0.3, h2);
+    const bf = c.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.value = N(m) * 2; bf.Q.value = 3;
+    const bg = c.createGain(); env(bg, t, 0.02, 0.05 * vel, 0.03, 0.12); bf.connect(bg); bg.connect(dest); noiseSrc(t, 0.2, bf);
+    return;
+  }
+  if (kind === 'oud') {
+    // oud : corde pincée, légère glissade vers la note
+    env(g, t, 0.003, 0.09 * vel, 0.01, Math.min(0.45, dur * 0.8 + 0.1));
+    f.type = 'bandpass'; f.frequency.value = 1300; f.Q.value = 1.1;
+    for (const d of [-5, 5]) { const o = osc(d < 0 ? 'square' : 'sawtooth', N(m), t, dur + 0.4, f, d); o.detune.setValueAtTime(d - 40, t); o.detune.linearRampToValueAtTime(d, t + 0.04); }
+    return;
+  }
+  if (kind === 'fm') {
+    // cloche FM métallique (l'indice de modulation retombe)
+    env(g, t, 0.004, 0.085 * vel, 0.02, Math.max(0.35, Math.min(1.2, dur)));
+    f.frequency.value = 7000;
+    const car = osc('sine', N(m), t, dur + 1, f), mo = c.createOscillator(), mg = c.createGain();
+    mo.frequency.value = N(m) * 2.005; mg.gain.setValueAtTime(N(m) * 3.2, t); mg.gain.exponentialRampToValueAtTime(N(m) * 0.25, t + 0.5);
+    mo.connect(mg); mg.connect(car.frequency); mo.start(t); mo.stop(t + dur + 1);
     return;
   }
   if (kind === 'pluck') {
@@ -338,6 +417,16 @@ function riser(t, dur, dest) {
   const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + dur); g.gain.linearRampToValueAtTime(0, t + dur + 0.02);
   f.connect(g); g.connect(dest); noiseSrc(t, dur, f);
 }
+function tom(t, dest, f0, v) {
+  const c = A.ctx, g = c.createGain(); env(g, t, 0.003, v, 0.02, 0.28);
+  const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * 0.6, t + 0.22);
+  o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.35);
+}
+function blip(t, dest, f0) {
+  const c = A.ctx, g = c.createGain(); env(g, t, 0.001, 0.035, 0.01, 0.03);
+  const o = c.createOscillator(); o.type = 'square'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * 0.5, t + 0.04);
+  o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.06);
+}
 function drums(style, st, t, L, b8, inten, sd) {
   const D = L.drums;
   const fill = b8 === 7 && st >= 12;
@@ -356,6 +445,29 @@ function drums(style, st, t, L, b8, inten, sd) {
     if (st === 0 || st === 10) kick(t, L);
     if (st === 8) { snare(t, D, 0.16); clap(t, D); }
     if (st % 2 === 0) hat(t, D, 0.035);
+  } else if (style === 'tribal') {
+    if (st === 0 || st === 10) kick(t, L);
+    if (st === 3 || st === 11) tom(t, D, 105, 0.42);
+    if (st === 6 || st === 14 || (fill && st === 15)) tom(t, D, 165, 0.34);
+    if (st === 12) snare(t, D, 0.13);
+    if (st % 2 === 0) hat(t, D, st % 4 === 2 ? 0.05 : 0.025);
+  } else if (style === 'shuffle') {
+    if (st === 0 || st === 10) kick(t, L);
+    if (st === 4 || st === 12) snare(t, D, 0.2);
+    if (st % 4 === 0) hat(t, D, 0.045); else if (st % 4 === 3) hat(t, D, 0.032); // croches ternaires
+    if (fill && st === 15) snare(t, D, 0.12);
+  } else if (style === 'glitch') {
+    if (st === 0 || st === 5 || st === 10 || (st === 13 && b8 % 2 === 0)) kick(t, L);
+    if (st === 4 || st === 12) { snare(t, D, 0.22); clap(t, D); }
+    hat(t, D, st % 3 === 0 ? 0.045 : 0.018);
+    if (st === 15 && b8 % 2) for (let i = 1; i < 3; i++) hat(t + i * sd / 3, D, 0.04);
+    if (st === 6 || st === 14) blip(t, D, b8 % 2 ? 2600 : 1800);
+  } else if (style === 'march') {
+    if (st === 0 || st === 8) kick(t, L);
+    if (st === 4 || st === 12) { snare(t, D, 0.24); clap(t, D); }
+    if (st === 10 || st === 11 || (b8 % 2 && (st === 14 || st === 15))) snare(t, D, 0.06);
+    if (st === 2 || st === 6) tom(t, D, 90, 0.3);
+    if (st % 2 === 0) hat(t, D, 0.03);
   } else if (style === 'boss') {
     if ([0, 3, 6, 8, 11, 14].includes(st)) kick(t, L);
     if (st === 4 || st === 12) { snare(t, D, 0.28); clap(t, D); }

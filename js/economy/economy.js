@@ -2,6 +2,7 @@
 import { S, saveSoon } from './save.js';
 import { masteryDmg } from './mastery.js';
 import { SHIPS, SHIP_BY_ID, DRONES, DRONE_BY_ID, UPGRADES, CUR_KEYS } from './data.js';
+import { expectedPower } from '../levels/curve.js';
 
 // ---------- Bus d'événements (UI, toasts, sons) ----------
 const listeners = new Set();
@@ -199,7 +200,8 @@ export function powerRating(shipId = S.ship) {
   return Math.round(100 * p);
 }
 export function recommendedPower(L, diff) {
-  const q = L - 1, p = 100 * (1 + 0.058 * Math.min(q, 60) + 0.038 * Math.max(0, q - 60)) * [1, 1.45, 2.1][diff] * 0.62; // suit la résistance des aliens
+  // 85 % de la puissance d'un pilote régulier : en dessous, le niveau devient vraiment dur
+  const p = 0.85 * expectedPower(L - 1) * [1, 1.45, 2.1][diff];
   return Math.max(60, Math.round(p / 5) * 5);
 }
 
