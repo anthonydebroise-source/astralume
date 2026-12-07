@@ -93,6 +93,8 @@ export const sfx = {
   missile() { if (!ok('mis', 0.12)) return; noise(0.18, 0.05, { type: 'bandpass', f: 900, f1: 3000, q: 1.5 }); },
   zap() { if (!ok('zap', 0.09)) return; osc('sawtooth', 2200, 300, 0.09, 0.03, { filt: 'bandpass', ff: 2500, q: 3 }); noise(0.06, 0.04, { type: 'highpass', f: 4000 }); },
   hit() { if (!ok('hit', 0.05)) return; noise(0.035, 0.05, { type: 'highpass', f: 2800 }); },
+  whoosh() { if (!ok('whoosh', 0.12)) return; noise(0.24, 0.16, { type: 'bandpass', f: 500, f1: 2800, q: 1.1, a: 0.04 }); osc('sawtooth', 170, 70, 0.22, 0.05, { filt: 'lowpass', ff: 900 }); },
+  snap(heavy) { if (!ok('snap', 0.08)) return; noise(0.06, 0.22, { type: 'highpass', f: 2500 }); osc('square', heavy ? 420 : 760, heavy ? 120 : 260, 0.08, 0.08, { filt: 'lowpass', ff: 3000 }); if (heavy) osc('sine', 110, 45, 0.26, 0.26); },
   crit() { if (!ok('crit', 0.09)) return; osc('triangle', 2400, 3600, 0.05, 0.026); osc('sine', 1600, 2600, 0.09, 0.018); },
   warpIn() { if (!ok('warp', 0.08)) return; osc('sine', 180, 900, 0.22, 0.03); noise(0.25, 0.025, { type: 'bandpass', f: 600, f1: 3200, q: 2 }); },
   lock() { if (!ok('lock', 0.4)) return; osc('triangle', 660, 660, 0.16, 0.035); setTimeout(() => osc('triangle', 990, 990, 0.2, 0.03), 70); setTimeout(() => osc('sine', 1320, 1320, 0.3, 0.025), 140); },

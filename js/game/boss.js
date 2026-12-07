@@ -14,6 +14,7 @@ import './bossart3.js';
 import { headAngle } from './bossart4.js';
 import { SIG, PLAN, PART_ATT, MOVES, ATT_NAME, LINK } from './bossatt.js';
 import { hasBossImage, preloadBossImage, applyBossImage, bossImageDebris } from './bossimg.js';
+import { limbTick, limbExposed, drawLimbFx, limbReset } from './bosslimb.js';
 
 const PART_NAMES = { cannon: 'Canon', arm: 'Bras', shell: 'Carapace', pod: 'Couveuse', segment: 'Anneau', core: 'Noyau' };
 const PART_LABEL = { dread: { shell: 'Batterie', arm: 'Lance-missiles', pod: 'Hangar', cannon: 'Tourelle' }, ring: { segment: 'Module', shell: 'Rayon' }, seraph: { shell: 'Grande aile', arm: 'Aile', cannon: 'Auréole' }, hydra: { shell: 'Épaulière', arm: 'Tête', cannon: 'Épine' }, hive: { pod: 'Alvéole', shell: 'Aile', arm: 'Mandibule', cannon: 'Dard' } };
@@ -745,6 +746,7 @@ export class Boss {
     let fm = Math.max(0.38, g.D.fire) * (0.72 + 0.28 * Math.min(1, g.D.prog / 60)) * (1 + this.rage * 0.08);
     const lvl = 1 + this.rage * 0.15 + this.tier * 0.2;
     if (!this.fury && !this.parts.some((p) => p.alive && p.att && p.kind !== 'core')) this.enterFury();
+    limbTick(this, dt); // pinces, têtes, faux, tentacules, dard : coups portés avec le corps
     // brèches qui crachent du feu : un boss qui en a beaucoup tire déjà assez, la Furie compense surtout ceux qui en ont peu
     const vents = this.fury ? this.wounds.reduce((n, w) => n + (w.att ? 1 : 0), 0) : 0, boost = this.fury && vents < 9;
     if (this.fury) {
@@ -761,7 +763,7 @@ export class Boss {
       }
     }
     for (const p of this.parts) {
-      if (!p.alive || !p.att || p.kind === 'core') continue;
+      if (!p.alive || !p.att || p.kind === 'core' || p.limb) continue; // un membre qui frappe ne tire pas
       p.cd -= dt * fm;
       if (p.cd <= 0 && (g.onHalf || p.cd < -0.5)) {
         p.cd = p.rate * rand(0.85, 1.2);
@@ -801,7 +803,7 @@ export class Boss {
       if (p === this.core && this.state === 'fight') { deflect(hx, hy); if (Math.random() < 0.15) sfx.ping(); }
       return false;
     }
-    p.hp -= dmg * (this.fury && p === this.core ? 1.5 : 1); // noyau à nu pendant la Furie
+    p.hp -= dmg * (this.fury && p === this.core ? 1.5 : 1) * (limbExposed(p) ? 1.5 : 1); // noyau à nu pendant la Furie ; membre tendu
     p.flash = 0.07;
     if (p.hp <= 0) this.destroyPart(p);
     return true;
@@ -815,7 +817,7 @@ export class Boss {
       if (!this.mini) g.cinematic(p.x, p.y, 2.8);
       g.cancelBullets(null, true);
       g.clearHazards();
-      this.rush = this.pounce = this.dashM = null;
+      this.rush = this.pounce = this.dashM = null; limbReset(this);
       sfx.roar(); haptic('big');
       return;
     }
@@ -847,6 +849,8 @@ export class Boss {
     c.fillStyle = rgba(this.col.c2, 0.5 + 0.4 * pul);
     c.save(); c.translate(p.ox, p.oy); blobPath(c, p.r * 0.55, p.r * 0.45, t * 2 + p.ox, 0.2, 8, p.oy); c.fill(); c.restore();
   }
+  // avertissements des frappes de membres (dessinés par-dessus les tirs)
+  drawFx() { if (this.state === 'fight') drawLimbFx(this); }
   drawGlow() {
     const s = glow(this.col.cg, 32);
     const R = (this.archId === 'worm' ? 60 : 150) * this.sc * (1 + this.beat * 0.1);

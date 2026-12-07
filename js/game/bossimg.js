@@ -12,6 +12,7 @@ import { rand, TAU } from '../engine/math.js';
 import { sprite } from '../engine/sprites.js';
 import { fx } from '../engine/particles.js';
 import { woundArt, chunkArt, bossPalette, glowAt } from './bossart.js';
+import { limbPose, drawLimbTube, diveMove } from './bosslimb.js';
 
 const M = (pts, cx) => pts.map(([x, y]) => [2 * cx - x, y]);              // symétrique d'un contour
 const ME = (e, cx) => [2 * cx - e[0], e[1], e[2], e[3], -(e[4] || 0)];     // symétrique d'une ellipse [x, y, rx, ry, rot]
@@ -398,9 +399,9 @@ export function applyBossImage(b) {
 // le ver serpente à travers l'écran (grande boucle en huit), le corps suit la trajectoire de la tête
 function chainMove(b, dt) {
   const W = 400;
-  b.mt = (b.mt || 0) + dt * (1 + b.rage * 0.08);
-  b.x = W / 2 + Math.sin(b.mt * 0.62) * W * 0.27;
-  b.y = b.ty + 40 + Math.sin(b.mt * 1.24) * 70;
+  if (!b.dive) b.mt = (b.mt || 0) + dt * (1 + b.rage * 0.08); // pendant un plongeon, la boucle en huit attend
+  const bx = W / 2 + Math.sin(b.mt * 0.62) * W * 0.27, by = b.ty + 40 + Math.sin(b.mt * 1.24) * 70;
+  if (!diveMove(b, dt, [bx, by])) { b.x = bx; b.y = by; }
   b.hist.push(b.x, b.y);
   if (b.hist.length > 2400) b.hist.splice(0, 2);
 }
@@ -464,11 +465,14 @@ function imgLayout(b, t) {
   for (const p of b.parts) {
     const d = p.img;
     p.tx = p.ty = 0;
-    if (!d || !d.sway || !p.alive) { if (d) { p.sw = 0; p.ox = p.bx; p.oy = p.by; } continue; }
-    const a = d.sway * Math.sin(t * (d.sp || 1.5) * fury + (d.ph || 0) + p.i) * (d.sp > 6 ? 1 : fury);
+    const L = p.alive && p.px !== undefined ? limbPose(p) : null; // frappe de membre en cours
+    if (!d || (!d.sway && !L) || !p.alive) { if (d) { p.sw = 0; p.ox = p.bx; p.oy = p.by; } continue; }
+    let a = d.sway ? d.sway * Math.sin(t * (d.sp || 1.5) * fury + (d.ph || 0) + p.i) * (d.sp > 6 ? 1 : fury) : 0;
+    if (L) a = L.rot + a * L.sw;
     p.sw = a;
     const dx = p.bx - p.px, dy = p.by - p.py, c = Math.cos(a), s = Math.sin(a);
     p.ox = p.px + dx * c - dy * s; p.oy = p.py + dx * s + dy * c;
+    if (L) { p.tx = L.ex; p.ty = L.ey; p.ox += L.ex; p.oy += L.ey; continue; }
     // morsure : la pièce plonge vers le joueur (têtes de l'Hydre)
     const lg = (p.data && p.data.lg) || 0;
     if (lg > 0 && pl) {
@@ -486,9 +490,10 @@ function drawPiece(c, A, s, rot, pvx, pvy, img) {
   else c.drawImage(img || s.c, x, y, w, h);
 }
 // pièce mobile : rotation autour de son attache, décalage de morsure, apparition progressive (repousse)
-function drawDetach(c, A, p, img) {
+function drawDetach(c, A, p, img, b, t) {
   const P = A.byDef.get(p.img), g = p.data && p.data.grow !== undefined ? p.data.grow : 1;
   if (g <= 0.02) return;
+  if (b && !img && p.limb) drawLimbTube(c, b, p, t); // le bras qui s'allonge, sous la pièce
   const a0 = c.globalAlpha; if (g < 1) c.globalAlpha = a0 * g;
   if (p.tx || p.ty) { c.save(); c.translate(p.tx, p.ty); }
   drawPiece(c, A, P.s, p.sw, p.px || 0, p.py || 0, img);
@@ -499,7 +504,7 @@ function drawImageBoss(c, b, t) {
   const A = b.art, D = A.D, u = A.u, [cx, cy] = D.core;
   const X = -cx * u, Y = -cy * u, S = 1024 * u;
   // pièces mobiles « derrière » (tentacules, ailes)
-  for (const p of b.parts) { const d = p.img; if (d && d.mode === 'detach' && d.behind && p.alive) drawDetach(c, A, p); }
+  for (const p of b.parts) { const d = p.img; if (d && d.mode === 'detach' && d.behind && p.alive) drawDetach(c, A, p, null, b, t); }
   c.drawImage(A.body, X, Y, S, S);
   // néons qui respirent au rythme
   if (A.glowBody) {
@@ -523,7 +528,7 @@ function drawImageBoss(c, b, t) {
   }
   if (wrecked) for (const p of b.parts) { const d = p.img; if (d && d.mode === 'wreck' && p.alive) drawPiece(c, A, A.byDef.get(d).s, 0, 0, 0); }
   // pièces mobiles devant
-  for (const p of b.parts) { const d = p.img; if (d && d.mode === 'detach' && !d.behind && p.alive) drawDetach(c, A, p); }
+  for (const p of b.parts) { const d = p.img; if (d && d.mode === 'detach' && !d.behind && p.alive) drawDetach(c, A, p, null, b, t); }
   // plaies qui rougeoient
   for (const p of b.parts) {
     const d = p.img; if (!d || p.alive) continue;
@@ -568,6 +573,6 @@ export function bossImageDebris(b, p) {
   }
   if (!A || !A.img || !d || d.mode !== 'detach') return null;
   const P = A.byDef.get(d), u = A.u * b.sc, w = P.s.w * u, h = P.s.h * u;
-  const [cx, cy] = A.D.core, sx = b.x + (P.s.x + P.s.w / 2 - cx) * u, sy = b.y + (P.s.y + P.s.h / 2 - cy) * u;
+  const [cx, cy] = A.D.core, sx = b.x + (P.s.x + P.s.w / 2 - cx) * u + (p.tx || 0) * b.sc, sy = b.y + (P.s.y + P.s.h / 2 - cy) * u + (p.ty || 0) * b.sc; // un membre tendu tombe là où il est
   return { x: sx, y: sy, vx: rand(-40, 40), vy: rand(-70, -30), rot: p.sw || 0, vr: rand(-1.6, 1.6), r: 14, col: b.col, t: 0, spr: { cv: P.s.c, ox: w / 2, oy: h / 2, w, h } };
 }

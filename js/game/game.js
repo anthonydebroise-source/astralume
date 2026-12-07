@@ -1345,6 +1345,7 @@ export class Game {
     { const vg = sprite('vignette', 64, 96, (gg) => { const gr = gg.createRadialGradient(32, 48, 22, 32, 48, 62); gr.addColorStop(0, 'rgba(0,0,6,0)'); gr.addColorStop(1, 'rgba(0,0,6,0.55)'); gg.fillStyle = gr; gg.fillRect(0, 0, 64, 96); }, 0.3); baseT(); ctx.drawImage(vg.c, 0, 0, view.w, view.h); }
     this.combo.draw();
     this.drawHazards();
+    if (this.boss && this.boss.drawFx) this.boss.drawFx();
     this.hud.draw();
     this.drawEB(); // tirs ennemis tout en haut : jamais cachés par un message, le bandeau de Lyra ou le bouton Spéciale
     if (this.vs) this.vs.drawHud(this);
