@@ -643,6 +643,9 @@ export class Boss {
     this.total = this.parts.reduce((a, p) => a + p.max, 0);
     this.dead = false;
     this.layout(0);
+    // boss de secours (dessin pas encore chargé) : un bouclier caché derrière le noyau fermé, où les tirs s'arrêtent,
+    // n'empêche plus de l'ouvrir (pour les boss dessinés, ces pièces sont devenues du décor : voir bossimg.js)
+    if (!this.imgArt && this.archId !== 'worm') for (const p of this.parts) if (p.shield && p.oy < this.core.oy && Math.abs(p.ox - this.core.ox) < (this.core.r + p.r) * 0.8) p.shield = false;
   }
   add(p) { p.name = (PART_LABEL[this.archId] && PART_LABEL[this.archId][p.kind]) || PART_NAMES[p.kind]; this.parts.push(p); }
   cx() { return this.core.x; }

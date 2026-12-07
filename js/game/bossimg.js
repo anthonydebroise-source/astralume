@@ -67,13 +67,13 @@ export const BOSS_IMG = {
     top: 43, src: 'assets/bosses/flower.png', glow: 'assets/bosses/flower-glow.png', core: [512, 505, 96], span: [68, 955], units: 285,
     pal: { c1: '#9a2340', c2: '#4a1a2a', cg: '#ff4fb0', dk: '#1a0610' }, coreCol: '#ffc0f0',
     parts: [
-      { kind: 'shell', mode: 'wreck', hit: [512, 150, 70], ell: [512, 170, 95, 125, 0] },
+      { kind: 'shell', mode: 'wreck', hit: [512, 150, 70], ell: [512, 170, 95, 125, 0], deco: true },
       { kind: 'shell', mode: 'wreck', hit: [215, 335, 72], ell: [218, 335, 125, 85, 0.55] },
       { kind: 'shell', mode: 'wreck', hit: [808, 335, 72], ell: ME([218, 335, 125, 85, 0.55], 511) },
       { kind: 'shell', mode: 'wreck', hit: [190, 640, 70], ell: [195, 640, 115, 85, -0.45] },
       { kind: 'shell', mode: 'wreck', hit: [832, 640, 70], ell: ME([195, 640, 115, 85, -0.45], 511) },
       { kind: 'shell', mode: 'wreck', hit: [512, 850, 70], ell: [512, 840, 90, 120, 0] },
-      { kind: 'cannon', mode: 'wreck', hit: [512, 230, 45], ell: [512, 225, 48, 110, 0] },
+      { kind: 'cannon', mode: 'wreck', hit: [512, 230, 45], ell: [512, 225, 48, 110, 0], deco: true },
       { kind: 'cannon', mode: 'wreck', hit: [285, 355, 45], ell: [285, 352, 115, 45, 0.52] },
       { kind: 'cannon', mode: 'wreck', hit: [738, 355, 45], ell: ME([285, 352, 115, 45, 0.52], 511) },
       { kind: 'cannon', mode: 'wreck', hit: [512, 790, 45], ell: [512, 790, 46, 100, 0] },
@@ -103,8 +103,8 @@ export const BOSS_IMG = {
     top: 173, src: 'assets/bosses/eye.png', glow: 'assets/bosses/eye-glow.png', core: [510, 505, 92], span: [55, 968], units: 300,
     pal: { c1: '#4a3a60', c2: '#2a2238', cg: '#5dff7a', dk: '#0c0a14' }, coreCol: '#9dff8a',
     parts: [
-      { kind: 'shell', mode: 'wreck', hit: [420, 300, 62], ell: [420, 300, 78, 72, -0.4] },
-      { kind: 'shell', mode: 'wreck', hit: [600, 300, 62], ell: [600, 300, 78, 72, 0.4] },
+      { kind: 'shell', mode: 'wreck', hit: [420, 300, 62], ell: [420, 300, 78, 72, -0.4], deco: true },
+      { kind: 'shell', mode: 'wreck', hit: [600, 300, 62], ell: [600, 300, 78, 72, 0.4], deco: true },
       { kind: 'cannon', mode: 'detach', hit: [215, 515, 62], poly: EYE_GUN, pivot: [310, 515], sway: 0 },
       { kind: 'cannon', mode: 'detach', hit: MH([215, 515, 62], 510), poly: M(EYE_GUN, 510), pivot: [710, 515], sway: 0 },
       { kind: 'arm', mode: 'detach', hit: [110, 280, 55], poly: EYE_TL, pivot: [306, 378], sway: 0.08, sp: 1.8 },
@@ -149,7 +149,7 @@ export const BOSS_IMG = {
       { kind: 'shell', mode: 'wreck', hit: [335, 330, 62], ell: [335, 325, 130, 85, 0.25] },
       { kind: 'shell', mode: 'wreck', hit: MH([335, 330, 62], 512), ell: ME([335, 325, 130, 85, 0.25], 512) },
       { kind: 'cannon', mode: 'detach', hit: [150, 560, 55], poly: CRAB_GUN, pivot: [240, 480], sway: 0, name: 'Gatling', msg: 'Gatling arrachée !' },
-      { kind: 'cannon', mode: 'wreck', hit: [512, 215, 46], ell: [512, 225, 70, 55, 0], name: 'Tourelle', msg: 'Tourelle détruite !' },
+      { kind: 'cannon', mode: 'wreck', hit: [512, 215, 46], ell: [512, 225, 70, 55, 0], name: 'Tourelle', msg: 'Tourelle détruite !', deco: true },
       { kind: 'cannon', mode: 'detach', hit: MH([150, 560, 55], 512), poly: M(CRAB_GUN, 512), pivot: [784, 480], sway: 0, name: 'Gatling', msg: 'Gatling arrachée !' },
       { kind: 'arm', mode: 'detach', hit: [400, 740, 62], poly: CRAB_CLAW, pivot: [285, 630], sway: 0.06, sp: 1.6, name: 'Pince', msg: 'Pince arrachée !' },
       { kind: 'arm', mode: 'detach', hit: MH([400, 740, 62], 512), poly: M(CRAB_CLAW, 512), pivot: [739, 630], sway: 0.06, sp: 1.3, name: 'Pince', msg: 'Pince arrachée !' },
@@ -160,10 +160,10 @@ export const BOSS_IMG = {
     top: 44, src: 'assets/bosses/hive.png', glow: 'assets/bosses/hive-glow.png', core: [512, 510, 62], span: [54, 969], units: 290,
     pal: { c1: '#6a5a2a', c2: '#3a3018', cg: '#ffb02a', dk: '#140f06' }, coreCol: '#ffe08a',
     parts: [
-      { kind: 'pod', mode: 'wreck', hit: [512, 195, 38], ell: [512, 195, 56, 46, 0] },
-      { kind: 'pod', mode: 'wreck', hit: [512, 290, 34], ell: [512, 290, 48, 40, 0] },
-      { kind: 'pod', mode: 'wreck', hit: [432, 462, 24], ell: [432, 462, 27, 27, 0] },
-      { kind: 'pod', mode: 'wreck', hit: [592, 462, 24], ell: [592, 462, 27, 27, 0] },
+      { kind: 'pod', mode: 'wreck', hit: [512, 195, 38], ell: [512, 195, 56, 46, 0], deco: true },
+      { kind: 'pod', mode: 'wreck', hit: [512, 290, 34], ell: [512, 290, 48, 40, 0], deco: true },
+      { kind: 'pod', mode: 'wreck', hit: [432, 462, 24], ell: [432, 462, 27, 27, 0], deco: true },
+      { kind: 'pod', mode: 'wreck', hit: [592, 462, 24], ell: [592, 462, 27, 27, 0], deco: true },
       { kind: 'pod', mode: 'wreck', hit: [432, 552, 24], ell: [432, 552, 27, 27, 0] },
       { kind: 'pod', mode: 'wreck', hit: [592, 552, 24], ell: [592, 552, 27, 27, 0] },
       { kind: 'shell', mode: 'detach', hit: [185, 160, 68], poly: HIVE_WING, pivot: [360, 300], sway: 0.05, sp: 13, behind: true },
@@ -188,7 +188,7 @@ export const BOSS_IMG = {
     top: 12, src: 'assets/bosses/seraph.png', glow: 'assets/bosses/seraph-glow.png', core: [512, 492, 60], span: [18, 1005], units: 300,
     pal: { c1: '#8a8070', c2: '#4a4438', cg: '#5ff0ff', dk: '#141210' }, coreCol: '#c8faff',
     parts: [
-      { kind: 'cannon', mode: 'detach', hit: [512, 200, 52], ell: [512, 200, 62, 62, 0], pivot: [512, 200], sway: 0, stump: false },
+      { kind: 'cannon', mode: 'detach', hit: [512, 200, 52], ell: [512, 200, 62, 62, 0], pivot: [512, 200], sway: 0, stump: false, deco: true },
       { kind: 'cannon', mode: 'detach', hit: [295, 487, 52], ell: [295, 487, 60, 60, 0], pivot: [295, 487], sway: 0, stump: false },
       { kind: 'cannon', mode: 'detach', hit: [728, 487, 52], ell: [728, 487, 60, 60, 0], pivot: [728, 487], sway: 0, stump: false },
       { kind: 'shell', mode: 'detach', hit: [255, 160, 60], poly: SER_UW, pivot: [425, 320], sway: 0.04, sp: 2.2, behind: true },
@@ -213,7 +213,7 @@ export const BOSS_IMG = {
       { kind: 'shell', mode: 'wreck', hit: [235, 770, 50], ell: [235, 770, 98, 46, -0.45], name: 'Pointe', msg: 'Pointe brisée !' },
       { kind: 'shell', mode: 'wreck', hit: [759, 770, 50], ell: [759, 770, 98, 46, 0.45], name: 'Pointe', msg: 'Pointe brisée !' },
       { kind: 'shell', mode: 'wreck', hit: [497, 885, 54], ell: [497, 885, 82, 100, 0], name: 'Pointe', msg: 'Pointe brisée !' },
-      { kind: 'shell', mode: 'wreck', hit: [497, 130, 42], ell: [497, 125, 44, 100, 0], name: 'Flèche', msg: 'Flèche brisée !' },
+      { kind: 'shell', mode: 'wreck', hit: [497, 130, 42], ell: [497, 125, 44, 100, 0], name: 'Flèche', msg: 'Flèche brisée !', deco: true },
     ],
   },
   // Cœur de la Nuée (boss final) : 2 vaisseaux-couveuses, 4 tourelles jumelles, 4 bras-pinces, 2 canonnières (carapaces)
@@ -376,7 +376,7 @@ export function applyBossImage(b) {
   for (const p of b.parts) (tpl[p.kind] = tpl[p.kind] || []).push(p);
   const core = tpl.core[0];
   core.ox = core.bx = 0; core.oy = core.by = 0; core.r = cr * u;
-  const parts = [core], used = {};
+  const parts = [core], used = {}, deco = [];
   const any = b.parts.find((p) => p.kind !== 'core');
   D.parts.forEach((d, i) => {
     const list = tpl[d.kind] || [], n = used[d.kind] = (used[d.kind] || 0) + 1;
@@ -386,9 +386,17 @@ export function applyBossImage(b) {
     if (d.name) p.name = d.name;
     p.ox = p.bx = (d.hit[0] - cx) * u; p.oy = p.by = (d.hit[1] - cy) * u; p.r = d.hit[2] * u;
     if (d.pivot) { p.px = (d.pivot[0] - cx) * u; p.py = (d.pivot[1] - cy) * u; }
-    parts.push(p);
+    (d.deco ? deco : parts).push(p);
   });
+  // Pièces « deco » : placées derrière le noyau, les tirs ne pouvaient pas les atteindre (ils s'arrêtent sur le noyau fermé).
+  // Elles restent dessinées intactes mais ne se ciblent plus et ne tirent plus ; leur vie renforce les autres pièces.
+  if (deco.length) {
+    const rest = parts.filter((p) => p !== core), base = rest.reduce((a, p) => a + p.max, 0), extra = deco.reduce((a, p) => a + p.max, 0);
+    if (base > 0) for (const p of rest) p.max *= (base + extra) / base;
+    for (const p of deco) { p.alive = true; p.att = null; p.shield = false; p.sw = 0; p.tx = p.ty = 0; }
+  }
   b.parts = parts;
+  b.deco = deco; b.drawParts = deco.length ? parts.concat(deco) : parts;
   b.col = { ...D.pal };
   // animation propre au dessin (balancement des bras, battement des ailes)
   const ov = { layout: imgLayout };
@@ -504,7 +512,8 @@ function drawImageBoss(c, b, t) {
   const A = b.art, D = A.D, u = A.u, [cx, cy] = D.core;
   const X = -cx * u, Y = -cy * u, S = 1024 * u;
   // pièces mobiles « derrière » (tentacules, ailes)
-  for (const p of b.parts) { const d = p.img; if (d && d.mode === 'detach' && d.behind && p.alive) drawDetach(c, A, p, null, b, t); }
+  const all = b.drawParts || b.parts; // pièces + décor intact
+  for (const p of all) { const d = p.img; if (d && d.mode === 'detach' && d.behind && p.alive) drawDetach(c, A, p, null, b, t); }
   c.drawImage(A.body, X, Y, S, S);
   // néons qui respirent au rythme
   if (A.glowBody) {
@@ -526,9 +535,9 @@ function drawImageBoss(c, b, t) {
     if (P.wreck) { drawPiece(c, A, P.s, 0, 0, 0, P.wreck); wrecked = true; }
     if (P.root) { drawPiece(c, A, P.root.s, 0, 0, 0, P.root.wreck); wrecked = true; }
   }
-  if (wrecked) for (const p of b.parts) { const d = p.img; if (d && d.mode === 'wreck' && p.alive) drawPiece(c, A, A.byDef.get(d).s, 0, 0, 0); }
+  if (wrecked) for (const p of all) { const d = p.img; if (d && d.mode === 'wreck' && p.alive) drawPiece(c, A, A.byDef.get(d).s, 0, 0, 0); }
   // pièces mobiles devant
-  for (const p of b.parts) { const d = p.img; if (d && d.mode === 'detach' && !d.behind && p.alive) drawDetach(c, A, p, null, b, t); }
+  for (const p of all) { const d = p.img; if (d && d.mode === 'detach' && !d.behind && p.alive) drawDetach(c, A, p, null, b, t); }
   // plaies qui rougeoient
   for (const p of b.parts) {
     const d = p.img; if (!d || p.alive) continue;
