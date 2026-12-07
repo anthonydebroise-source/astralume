@@ -14,8 +14,10 @@ import { seasonInfo, seasonReward, claimSeason, RANKS } from '../economy/season.
 import { WORLDS } from '../levels/worlds.js';
 import { levelInfo, KIND_NAMES, TRAITS, CHALLENGES, WEEKLY, weekIndex, dailyMod, weeklyBossOf } from '../levels/generator.js';
 import { dayNumber } from '../engine/math.js';
+import { activeEvent, upcomingEvent, eventBadge, eventDates, untilText, evState } from '../economy/evenements.js';
 import { rdvTriesLeft, rdvState, rdvCountdown, rdvDayName, RDV_TIERS, rdvHoursLeft, isRdvDay } from '../economy/rdv.js';
 import { CONFIG } from '../config.js';
+import { nouveauxFilleuls } from '../net/online.js';
 import { TICKER } from '../game/radio.js';
 import { SHIP_FX } from '../game/ships.js';
 import { ctx, setT, baseT, view } from '../engine/renderer.js';
@@ -106,7 +108,9 @@ register('hub', {
       side('gift', 'Cadeau', '#ffd23f', () => (S.daily.pending ? dailyPopup() : go('missions')), S.daily.pending ? 1 : 0, null, 'missions'),
       side('wheel', 'Roue', '#ff4fd8', () => go('wheel'), wc === null ? 1 : 0, null, 'wheel'),
       side('chest', 'Coffres', '#38f2ff', () => go('chests'), (S.freeChests || []).length, null, 'chests'));
-    const right = h('div', { class: 'sidecol r' },
+    const AE = activeEvent();
+    const right = h('div', { class: 'sidecol r' + (AE ? ' four' : '') },
+      AE ? side('gift', AE.E.name.split(' ')[0], AE.E.col, () => go('event'), eventBadge(AE), AE.E.icon) : null,
       side('star', isRdvDay() ? 'Rendez-vous !' : 'Événements', '#ffb43a', () => go('modes'), rdvTriesLeft(), isRdvDay() ? '🎉' : ev.icon, 'modes'),
       side('map', 'Carte', '#7dff9a', () => go('map'), starRewardsAvailable(), null, 'map'),
       side('trophy', 'Trophées', '#c9a0ff', () => go('trophies'), 0, null, 'trophies'));
@@ -138,12 +142,24 @@ register('hub', {
     // récit d'abord (prologue, étoiles rallumées), puis le cadeau du jour
     setTimeout(() => {
       if (ui.current !== 'hub') return;
-      import('./screens-quest.js').then((Q) => Q.runTales()).then(() => unlockPopup())
+      import('./screens-quest.js').then((Q) => Q.runTales()).then(() => parrainPopups()).then(() => unlockPopup())
         .then(() => (ui.current === 'hub' && packAProposer() && !document.querySelector('.modal-back') ? offerPackPopup() : null))
         .then(() => { if (ui.current === 'hub' && unlocked('missions') && S.daily.pending && !document.querySelector('.modal-back')) dailyPopup(); });
     }, 450);
   },
 });
+
+// ================= PARRAINAGE =================
+// Cadeau de bienvenue (arrivé par le lien d'un ami) puis récompense du parrain (amis qui ont rejoint)
+function giftModal(title, bundle, sub) {
+  return new Promise((res) => { if (ui.current !== 'hub' || document.querySelector('.modal-back')) return res(); const m = rewardPopup(title, bundle, () => res(), sub); void m; });
+}
+async function parrainPopups() {
+  if (app.welcomeGift) { const g = app.welcomeGift; app.welcomeGift = null; await giftModal('Cadeau de bienvenue !', g, 'Un ami t’a invité dans AstralFury. Bon vol, pilote !'); }
+  if (app.welcomeMsg) { toast('Parrainage', app.welcomeMsg, SVG.star, '#38f2ff'); app.welcomeMsg = null; }
+  const r = await nouveauxFilleuls();
+  if (r) await giftModal(r.n > 1 ? `${r.n} amis ont rejoint AstralFury !` : 'Un ami a rejoint AstralFury !', r.gift, 'Merci de faire connaître le jeu : voici ta récompense de parrain.');
+}
 
 // ================= DÉBLOCAGES =================
 // Fenêtre « Nouveau ! » quand un niveau terminé ouvre une fonction du jeu
@@ -455,7 +471,29 @@ register('modes', {
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       ctx.font = '30px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('☠️', cx, cy);
     };
+    // événement de saison : en cours (ou en aperçu), ou annoncé avec un compte à rebours
+    const AE = activeEvent(), UE = AE ? null : upcomingEvent();
+    const evCard = AE || UE ? (() => {
+      const E = (AE || UE).E;
+      const art = h('div', { class: 'mode-art' });
+      widget(art, (r, t) => {
+        const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+        ctx.globalCompositeOperation = 'lighter';
+        const g2 = glow(E.col, 40); ctx.globalAlpha = 0.5 + 0.2 * Math.sin(t * 2); ctx.drawImage(g2.c, cx - 55, cy - 55, 110, 110);
+        ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+        for (let i = 0; i < 14; i++) { const fx0 = r.x + ((i * 37) % 100) / 100 * r.w, fy0 = r.y + ((t * (14 + i % 5 * 6) + i * 31) % r.h); ctx.fillStyle = 'rgba(235,248,255,0.8)'; ctx.beginPath(); ctx.arc(fx0, fy0, 1 + (i % 3) * 0.6, 0, TAU); ctx.fill(); }
+        ctx.font = '40px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(E.icon, cx, cy + Math.sin(t * 2) * 3);
+      });
+      const st = AE ? evState(E, AE.preview) : null;
+      return h('div', { class: 'mode-card ev-mode', style: `--c:${E.col}` }, art, h('div', { class: 'mode-body' },
+        h('b', null, E.name.toUpperCase() + (AE && AE.preview ? ' · APERÇU' : '')),
+        h('small', null, AE ? `Événement des fêtes · ${eventDates(E)}` : `Arrive dans ${untilText(UE.ms)} · ${eventDates(E)}`),
+        h('p', null, AE ? 'Des aliens cadeaux dans tous les niveaux ! Récupère leurs flocons pour gagner une peinture EXCLUSIVE.' : 'Neige, aliens cadeaux et une peinture exclusive à gagner seulement pendant les fêtes. Reviens le ' + eventDates(E).split(' au ')[0].replace('du ', '') + ' !'),
+        AE ? h('div', { class: 'mode-rec' }, `❄ ${st.tok} flocons`) : null,
+        AE ? btn('VOIR', 'primary', () => go('event')) : h('div', { class: 'mode-wait' }, 'Bientôt !')));
+    })() : null;
     return h('div', null, topbar('Modes de jeu'), h('div', { class: 'scroll' },
+      evCard,
       card('daily', 'DÉFI DU JOUR · ' + dm.name.toUpperCase(), `Le même pour tous · encore ${hoursLeft} h`, dm.desc + ' Vaisseau et réglages identiques pour tous, améliorations au choix.',
         DC ? `${medals} Meilleur score : ${String(DC.best).padStart(8, '0')} · ${DC.tries} essai${DC.tries > 1 ? 's' : ''}` : 'Médailles : 🥉 terminer · 🥈 85 % d’aliens · 🥇 sans dégât', 1, dailyArt, '#ffd23f',
         RV ? h('div', { class: 'mode-rec', style: 'color:#ff8ae6' }, `À battre : ${RV.name} — ${String(RV.score).padStart(8, '0')}`) : null),
@@ -469,7 +507,8 @@ register('modes', {
         cd.today ? (tl ? null : 'Plus d’essai aujourd’hui · à la semaine prochaine !') : `Revient ${rdvDayName()} · ${cd.text}`),
       card('endless', 'SURVIE INFINIE', 'Vagues sans fin', 'Les vagues ne s’arrêtent jamais et deviennent de plus en plus coriaces. Pas de seconde chance : tiens le plus longtemps possible !', B.endless ? `Record : vague ${B.endless.n} · ${String(B.endless.score).padStart(8, '0')}` : 'Aucun record', 6, warp, '#38f2ff'),
       card('versus', 'MULTIJOUEUR', 'Duel fantôme · Course en direct', 'Défie tes amis : envoie un duel par message, ou affrontez-vous en direct à 2, 3 ou 4 pilotes.', S.duel && (S.duel.w || S.duel.l) ? `Duels : ${S.duel.w} victoire(s) · ${S.duel.l} défaite(s)` : 'Nouveau !', 3, versusArt, '#ff4fd8'),
-      card('rush', 'RUÉE DES COLOSSES', '5 boss à la suite', 'Cinq colosses s’enchaînent, du plus faible au plus terrible. Bats-les tous pour un coffre astral.', B.rush ? `Record : ${B.rush.n} / 5 colosses` : 'Aucun record', 11, rush, '#ff3f6e')));
+      card('rush', 'RUÉE DES COLOSSES', '5 boss à la suite', 'Cinq colosses s’enchaînent, du plus faible au plus terrible. Bats-les tous pour un coffre astral.', B.rush ? `Record : ${B.rush.n} / 5 colosses` : 'Aucun record', 11, rush, '#ff3f6e'),
+      h('div', { class: 'row', style: 'gap:8px;margin:4px 0 16px' }, btn('🏆 Classement', 'small', () => go('leaderboard')), h('div', { class: 'spacer' }), btn('🎨 Collection des événements', 'ghost small', () => go('collection')))));
   },
   enter() { music.play('menu'); },
 });
@@ -555,6 +594,7 @@ register('results', {
     add('Composants', 'parts', R.got.parts + (R.bonus.parts || 0));
     if (R.newStarCrystals) add('Étoiles', 'crystals', R.newStarCrystals);
     if (R.shardsN) tile('Éclats ' + SHIP_BY_ID[R.shardShip].name, h('img', { src: iconURL('shard_' + R.shardShip, 48), class: 'ic' }), R.shardsN);
+    if (R.stats.flakes) tile('Flocons', h('img', { src: iconURL('flake', 64), alt: '' }), R.stats.flakes, 'snow');
     if (R.chest) lines.append(h('div', { class: 'rtile chest' }, h('img', { src: iconURL('chest_' + R.chest, 64), class: 'ic' }), h('b', null, 'Coffre'), h('span', null, 'dans Coffres')));
     const xpb = h('div', { class: 'bar' }, h('i', { style: `width:${Math.round(R.xpFrom * 100)}%` }));
     const statsLine = h('div', { class: 'muted small center', style: 'margin-top:6px' }, `${R.stats.kills} aliens · chaîne max ${R.stats.maxChain} · ${R.stats.constellations} constellation(s)` + (R.stats.perfects ? ` · ${R.stats.perfects} PARFAIT` : '') + (R.seasonPts ? ` · +${R.seasonPts} pts de saison` : ''));

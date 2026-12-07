@@ -29,6 +29,10 @@ import './ui/screens-versus.js';
 import './ui/screens-quest.js';
 import './ui/screens-offers.js';
 import { isLit } from './economy/quest.js';
+import { addTokens, activeEvent, evState } from './economy/evenements.js';
+import { initEnLigne, envoyerScore, codeEnAttente } from './net/online.js';
+import './ui/screens-events.js';
+import './ui/screens-online.js';
 import { logEvent, logFirstOpen, EVENTS } from './stats.js';
 import { loadCustomDecor } from './game/customdecor.js';
 import { preloadShipImages } from './game/shipimages.js';
@@ -53,6 +57,9 @@ setAudioSettings(S.settings);
 initUINotifications();
 checkDaily();
 checkAchievements();
+initEnLigne(); // classement, parrainage, statistiques (seulement si CONFIG.online est rempli)
+// arrivé par un lien de parrainage ? cadeau de bienvenue (une seule fois), montré sur l'accueil
+codeEnAttente().then((r) => { if (r && r.ok) app.welcomeGift = r.cadeau; else if (r && r.msg) app.welcomeMsg = r.msg; }).catch(() => {});
 
 let last = performance.now();
 let lastLevel = null;
@@ -218,6 +225,10 @@ function endMode(res) {
   best.score = Math.max(best.score, score);
   S.modeBest[def.mode] = best;
   S.best = Math.max(S.best || 0, score);
+  // classement en ligne
+  if (def.mode === 'endless') envoyerScore('survie', score);
+  else if (def.mode === 'rush') envoyerScore('ruee', score);
+  else if (def.mode === 'daily') envoyerScore('defi-' + def.daily, score);
   const total = {};
   for (const k of ['coins', 'crystals', 'gems', 'parts']) total[k] = got[k] + bonus[k];
   if (chest) total.chest = chest;
@@ -234,6 +245,12 @@ function endMode(res) {
   show('results', { victory: def.mode === 'endless' ? true : victory, stars: 0, def, stats: st, got, bonus, first: false, chest, newStarCrystals: 0, shardsN, shardShip: S.ship, score, prevHi, record, rank: null, modeLine: line, versus, seasonPts, xp, lvlFrom, xpFrom, xpTo, levelUps, mastery });
 }
 function endLevel(res) {
+  // événement de saison : les flocons ramassés rejoignent la jauge de l'événement
+  if (res.stats.flakes) {
+    res.stats.flakesBanked = addTokens(res.stats.flakes);
+    const A = activeEvent();
+    if (A && !A.preview) envoyerScore(A.E.id, evState(A.E).tok); // classement des flocons
+  }
   if (res.def.mode) { endMode(res); return; }
   logEvent(res.victory ? EVENTS.LEVEL_COMPLETE : EVENTS.LEVEL_FAIL, { niveau: res.def.L, difficulte: res.def.diff, etoiles: res.stars || 0, score: Math.round(res.stats.score || 0), duree: Math.round(res.stats.time || 0) });
   const g = app.game;
@@ -307,6 +324,7 @@ function endLevel(res) {
   const xpTo = S.pilot.lvl > lvlFrom ? 1 : S.pilot.xp / xpNeeded(S.pilot.lvl);
   checkAchievements();
   save();
+  if (victory) envoyerScore('progression', S.maxLevel); // classement en ligne : niveau atteint
   app.game = null;
   clearParticles();
   const questNew = qk && victory ? [0, 1, 2].filter((c) => !qBefore[c] && isLit(qk, c)).length > 0 : false;

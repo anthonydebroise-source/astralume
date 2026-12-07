@@ -54,6 +54,29 @@ export const CONFIG = {
   // jour : 0 = dimanche, 1 = lundi … 6 = samedi (le samedi est le jour où l'on joue le plus sur mobile)
   rdv: { jour: 6, essais: 3 },
 
+  // ---------- En ligne : classement, parrainage, statistiques anonymes (Supabase) ----------
+  // Laisser vide = tout est coupé (le jeu marche normalement, sans classement en ligne).
+  // Mise en place : docs/serveur/GUIDE_EN_LIGNE.md
+  //   url : « Project URL » de Supabase, du genre https://abcdefgh.supabase.co
+  //   cle : la clé « Publishable » (sb_publishable_…) ou l'ancienne clé « anon public » (eyJ…).
+  //         Elle est faite pour être publique. Ne JAMAIS mettre la clé secrète (sb_secret_… / service_role).
+  online: { url: '', cle: '' },
+  // Cadeaux du parrainage : pour le nouveau joueur invité (une fois), et pour le parrain (par ami, jusqu'à « max » amis)
+  parrainage: { filleul: { gems: 30, chest: 'prism' }, parrain: { gems: 25, chest: 'astral' }, max: 10 },
+
+  // ---------- Événements de saison (Noël…) ----------
+  // Les dates de chaque événement sont dans js/economy/evenements.js.
+  // Une récompense EXCLUSIVE ne se gagne que pendant son événement ; elle reste ensuite visible
+  // dans la « Collection des événements ». La revente plus tard se règle ici (coupée par défaut).
+  events: {
+    annonceJours: 14,            // l'événement est annoncé (compte à rebours) ce nombre de jours avant
+    vente: {
+      actif: false,              // true = les récompenses d'événements PASSÉS s'achètent dans la Collection
+      gemmes: true,              // prix en gemmes (monnaie du jeu)
+      argent: false,             // prix en vrai argent (il faudra créer le produit dans App Store Connect)
+    },
+  },
+
   // ---------- Équilibrage ----------
   balance: {
     doubleMul: 2,                // « gains ×2 » : multiplicateur des pièces et cristaux du niveau

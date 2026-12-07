@@ -13,6 +13,7 @@ import { Drone } from './drones.js';
 import { Boss, prebakeBoss } from './boss.js';
 import { Background } from './background.js';
 import { Events } from './events.js';
+import { festiveInit, festiveTick, drawSnow, drawFrost } from './festive.js';
 import { Constellation } from './combo.js';
 import { Hud } from './hud.js';
 import { makePickup, updatePickups, drawPickups, drawCapsule, PK } from './pickups.js';
@@ -246,6 +247,7 @@ export class Game {
     this.drones = (o.drones || []).map((id, i) => new Drone(this, id, i, dronePower(id)));
     this.bg = new Background(def);
     this.events = new Events(this);
+    festiveInit(this); // événement de saison : neige et aliens cadeaux
     this.combo = new Constellation(this);
     this.hud = new Hud(this);
     this.tl = def.timeline; this.ti = 0; this.dirT = 0; this.spawnQ = [];
@@ -681,6 +683,7 @@ export class Game {
         this.hud.bump = 1;
         fx.text(k.x, k.y - 14, '+' + k.v, '#ffe27a', 13, 0.6);
         break;
+      case 'flake': this.stats.flakes = (this.stats.flakes || 0) + (k.v || 1); sfx.crystal(); fx.text(k.x, k.y - 12, '+' + (k.v || 1) + ' ❄', '#dff6ff', 13, 0.7); break;
       case 'crystals': this.stats.crystals += k.v || 1; sfx.crystal(); fx.text(k.x, k.y - 12, '+' + (k.v || 1), '#7df9ff', 13, 0.7); break;
       case 'gems': this.stats.gems += k.v || 1; sfx.gem(); fx.text(k.x, k.y - 12, '+' + (k.v || 1) + ' GEMME' + ((k.v || 1) > 1 ? 'S' : ''), '#ff8ae6', 14, 0.8); break;
       case 'parts': this.stats.parts += k.v || 1; sfx.part(); fx.text(k.x, k.y - 10, '+' + (k.v || 1), '#ffbe7a', 11, 0.6); break;
@@ -1055,6 +1058,7 @@ export class Game {
     this.updateModes();
     this.updateCapsules(dt);
     this.events.update(dt);
+    festiveTick(this, dt);
     this.buildTargets();
     this.beamsDraw.length = 0;
     this.player.update(dt);
@@ -1300,6 +1304,7 @@ export class Game {
   draw() {
     const g = this;
     this.bg.draw();
+    if (this.snow) drawSnow(this.snow, false);
     this.events.drawBack();
     this.drawEnemies(true);
     this.bg.drawClouds();
@@ -1339,10 +1344,12 @@ export class Game {
     this.drawBolts();
     ctx.globalCompositeOperation = 'source-over';
     this.events.drawFront();
+    if (this.snow) drawSnow(this.snow, true);
     if (this.events.list.some((e) => e.id === 'eclipse')) { ctx.globalCompositeOperation = 'lighter'; this.drawGlows(false, 1.4); ctx.globalCompositeOperation = 'source-over'; }
     // premier plan du décor (rochers, nuages, traits de vitesse) et vignette : SOUS les tirs, pour ne jamais en cacher un
     this.bg.drawFront(this.player.super > 0);
     { const vg = sprite('vignette', 64, 96, (gg) => { const gr = gg.createRadialGradient(32, 48, 22, 32, 48, 62); gr.addColorStop(0, 'rgba(0,0,6,0)'); gr.addColorStop(1, 'rgba(0,0,6,0.55)'); gg.fillStyle = gr; gg.fillRect(0, 0, 64, 96); }, 0.3); baseT(); ctx.drawImage(vg.c, 0, 0, view.w, view.h); }
+    if (this.snow) drawFrost(0.8); // givre des fêtes dans les coins
     this.combo.draw();
     this.drawHazards();
     if (this.boss && this.boss.drawFx) this.boss.drawFx();

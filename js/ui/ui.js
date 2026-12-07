@@ -9,6 +9,7 @@ import { CUR, CUR_KEYS, RARITY } from '../economy/data.js';
 import { onEcon, bundleEntries } from '../economy/economy.js';
 import { iconURL, ICONS } from '../game/art.js';
 import { Background } from '../game/background.js';
+import { menuFestiveUpdate, menuFestiveDraw } from '../game/festive.js';
 import { WORLDS } from '../levels/worlds.js';
 import { sfx } from '../audio/sfx.js';
 import { SVG } from './icons.js';
@@ -195,6 +196,7 @@ export function setMenuWorld(w) {
 export function menuUpdate(dt) {
   if (!ui.menuBG) setMenuWorld(Math.floor((Math.min(320, S.maxLevel) - 1) / 10));
   ui.menuBG.update(dt, 0.6);
+  menuFestiveUpdate(dt);
   ui.bgT = (ui.bgT || 0) + dt;
   updateParticles(dt);
   for (const w of ui.widgets) w.t += dt;
@@ -208,6 +210,7 @@ export function menuUpdate(dt) {
 export function menuDraw() {
   // fond peint propre à l'écran (accueil, hangar, Couronne…) ; sinon le décor du monde
   if (!drawBackdrop(ui.current, ui.bgT || 0)) ui.menuBG.draw();
+  menuFestiveDraw(false);
   ctx.globalCompositeOperation = 'source-over';
   for (const w of ui.widgets) {
     if (!w.el.isConnected) continue;
@@ -236,6 +239,7 @@ export function menuDraw() {
   }
   baseT();
   ui.menuBG.drawFront(false);
+  menuFestiveDraw(true);
 }
 
 // ---------- Notifications d'économie → toasts ----------

@@ -156,7 +156,7 @@ export function drawPickups(g) {
       const P = PK[k.kind];
       const s = iconSprite(k.kind, P.r);
       const bob = Math.sin(k.t * 4) * 2;
-      const rot = k.kind === 'crystals' ? Math.sin(k.t * 2) * 0.4 : k.kind === 'parts' ? k.t * 2 : 0;
+      const rot = k.kind === 'crystals' ? Math.sin(k.t * 2) * 0.4 : k.kind === 'parts' ? k.t * 2 : k.kind === 'flake' ? k.t * 1.2 : 0;
       setRTS(k.x, k.y + bob, rot, 1, 1);
       ctx.drawImage(s.c, -s.hw, -s.hh, s.w, s.h);
       if (P.r > 13) { ctx.strokeStyle = rgba(P.glow, 0.5 + 0.3 * Math.sin(k.t * 5)); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(0, 0, P.r + 4, 0, TAU); ctx.stroke(); }

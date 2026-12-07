@@ -107,6 +107,15 @@ export function buySkin(id, i) {
   saveSoon(); emit('ship', id);
   return true;
 }
+// peinture offerte (pack, événement) : jamais vendue dans le Hangar
+export function grantSkin(id, i) {
+  const s = S.ships[id];
+  if (!s) return false;
+  s.skins = s.skins || [];
+  if (!s.skins.includes(i)) s.skins.push(i);
+  saveSoon(); emit('ship', id);
+  return true;
+}
 export function setSkin(id, i) { const s = S.ships[id]; if (s && skinOwned(id, i)) { s.skin = i; saveSoon(); emit('ship', id); } }
 
 const FAIR_SHIP = { pw: 6, rt: 4, sp: 4, m: { dmg: 0, rate: 0, spec: 0 }, aw: 0, ev: 0, skin: 0 };

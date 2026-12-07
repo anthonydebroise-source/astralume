@@ -99,6 +99,8 @@ export const sfx = {
   warpIn() { if (!ok('warp', 0.08)) return; osc('sine', 180, 900, 0.22, 0.03); noise(0.25, 0.025, { type: 'bandpass', f: 600, f1: 3200, q: 2 }); },
   lock() { if (!ok('lock', 0.4)) return; osc('triangle', 660, 660, 0.16, 0.035); setTimeout(() => osc('triangle', 990, 990, 0.2, 0.03), 70); setTimeout(() => osc('sine', 1320, 1320, 0.3, 0.025), 140); },
   morph() { if (!ok('morph', 0.4)) return; osc('sine', 300, 1200, 0.5, 0.03, { filt: 'bandpass', ff: 900, q: 2 }); noise(0.4, 0.02, { type: 'bandpass', f: 1200, f1: 4000, q: 3 }); },
+  // grelots de Noël (alien cadeau)
+  jingle() { if (!ok('jingle', 0.25)) return; arp([88, 93, 96, 100], 0.07, 'sine', 0.05, 0.5); for (let i = 0; i < 4; i++) noise(0.05, 0.035, { type: 'highpass', f: 7000, when: i * 0.09 }); },
   ping() { if (!ok('ping', 0.07)) return; osc('sine', 2400, 1800, 0.06, 0.04); },
   explode(size = 1) {
     const big = size >= 3;

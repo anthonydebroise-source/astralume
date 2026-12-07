@@ -25,6 +25,9 @@ import { iconURL, ICONS, drawShard } from '../game/art.js';
 import { drawHypercar } from '../game/hypercar.js';
 import { hasEvoImage, EVO_IMG_TIER } from '../game/shipimages.js';
 import { shipSkins } from '../game/skins.js';
+import { parrainageModal } from './screens-online.js';
+import { enLigne } from '../net/online.js';
+import { EVENT_BY_ID, eventStatus, eventDates, activeEvent, setPreview } from '../economy/evenements.js';
 import { fmt, TAU, rand, ease, hslHex } from '../engine/math.js';
 import { sfx } from '../audio/sfx.js';
 import { applyVolumes } from '../audio/audio.js';
@@ -93,11 +96,17 @@ function skinPanel(sh) {
       sfx.ui();
       if (owned) { E.setSkin(sh.id, i); previewSkin = null; refresh(); }
       else { previewSkin = i; previewShip = sh.id; refresh(); }
-    } }, h('span', { class: 'sw' }), h('div', { class: 'sk-t' }, h('b', null, sk.name), h('small', null, E.SKIN_PERKS[i])),
-      cur ? h('em', { class: 'on' }, 'ÉQUIPÉE') : owned ? h('em', null, 'Équiper') : sk.exclusive ? h('em', null, '🎁 Pack') : h('em', null, h('img', { src: iconURL('gems', 32), alt: '' }), String(E.SKIN_COST[i].gems))));
+    } }, h('span', { class: 'sw' }), h('div', { class: 'sk-t' }, h('b', null, sk.name), h('small', null, sk.perk || E.SKIN_PERKS[i])),
+      cur ? h('em', { class: 'on' }, 'ÉQUIPÉE') : owned ? h('em', null, 'Équiper') : sk.event && EVENT_BY_ID[sk.event] ? h('em', null, EVENT_BY_ID[sk.event].icon + ' Événement') : sk.exclusive ? h('em', null, '🎁 Pack') : h('em', null, h('img', { src: iconURL('gems', 32), alt: '' }), String(E.SKIN_COST[i].gems))));
   });
   const p = h('div', { class: 'hs-pane' }, grid);
-  if (previewSkin !== null && previewShip === sh.id && !E.skinOwned(sh.id, previewSkin) && list[previewSkin].exclusive) {
+  const evSk = previewSkin !== null && previewShip === sh.id && list[previewSkin] && list[previewSkin].event ? EVENT_BY_ID[list[previewSkin].event] : null;
+  if (evSk && !E.skinOwned(sh.id, previewSkin)) {
+    // peinture d'événement : seulement pendant l'événement (jamais dans le Hangar)
+    const stt = eventStatus(evSk), A = activeEvent();
+    p.append(h('div', { class: 'muted small center', style: 'margin-top:6px' }, stt === 'fini' ? `Exclusivité de ${evSk.name} (${eventDates(evSk)}) : événement terminé. Elle reste visible dans la Collection.` : `Exclusivité de ${evSk.name} : elle ne se gagne que pendant l’événement, ${eventDates(evSk)}.`),
+      A && A.E.id === evSk.id ? btn('Voir l’événement', 'gold wide', () => go('event')) : btn('Collection des événements', 'wide', () => go('collection')));
+  } else if (previewSkin !== null && previewShip === sh.id && !E.skinOwned(sh.id, previewSkin) && list[previewSkin].exclusive) {
     p.append(h('div', { class: 'muted small center', style: 'margin-top:6px' }, 'Peinture exclusive du Pack de départ.'), btn('Voir l’offre', 'gold wide', () => go('offers')));
   } else if (previewSkin !== null && previewShip === sh.id && !E.skinOwned(sh.id, previewSkin)) {
     const c = E.SKIN_COST[previewSkin];
@@ -542,7 +551,17 @@ register('settings', {
             const url = adressePublique();
             const r = await partager({ title: 'AstralFury', text: 'Viens jouer à AstralFury, mon shoot’em up spatial ! Ça se joue direct sur le téléphone :', url });
             if (r === 'indisponible') toast(await copier(url) ? 'Lien copié' : 'Lien du jeu', url, SVG.star, '#38f2ff');
-          }))),
+          }),
+          btn('🤝 Parrainage', 'small', () => { sfx.ui(); parrainageModal(); }),
+          btn('🏆 Classement', 'ghost small', () => go('leaderboard')))),
+      h('div', { class: 'subtitle' }, 'Événements'),
+      h('div', { class: 'panel' }, h('p', { class: 'small', style: 'margin-top:0' }, 'Les événements de saison (comme Noël astral) ont leur récompense exclusive. L’aperçu permet de voir un événement avant ses dates : rien n’y est gardé.'),
+        h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' },
+          btn('Collection', 'small', () => go('collection')),
+          activeEvent() && !activeEvent().preview ? null : btn(activeEvent() ? 'Arrêter l’aperçu' : 'Aperçu de Noël astral', 'ghost small', () => { if (activeEvent()) { setPreview(null); toast('Aperçu arrêté', 'Retour au jeu normal.', SVG.star, '#38f2ff'); refresh(); } else { setPreview('noel2026'); toast('Aperçu de Noël astral', 'Neige et aliens cadeaux activés jusqu’à la fermeture du jeu.', '🎄', '#ff4f6e'); go('event'); } }))),
+      h('div', { class: 'subtitle' }, 'Confidentialité'),
+      h('div', { class: 'panel' },
+        h('div', { class: 'setting' }, h('div', { class: 'lab' }, 'Statistiques anonymes', h('small', null, 'Aide à améliorer le jeu : niveaux joués, réussis ou ratés, durée des parties. Aucune donnée personnelle (ni nom, ni e-mail, ni position) : juste un numéro tiré au hasard.' + (enLigne() ? '' : ' (pas encore activé)'))), sw(s.stats !== false, () => { s.stats = s.stats === false; saveSoon(); }))),
       h('div', { class: 'subtitle' }, 'Achats'),
       h('div', { class: 'panel' }, h('p', { class: 'small', style: 'margin-top:0' }, isVip() ? '👑 Pass VIP actif : les récompenses des pubs sont immédiates.' : 'Les achats sont facultatifs : tout le jeu se joue sans payer.' + (CONFIG.iap.real ? '' : ' (mode test : achats simulés)')),
         h('div', { class: 'row', style: 'gap:8px' }, btn('Offres', 'small', () => go('offers')), btn('Restaurer mes achats', 'ghost small', async () => { const r = await restaurerAchats(); toast('Restauration', r.rendus.length ? `${r.rendus.length} achat(s) restauré(s).` : 'Aucun achat à restaurer sur ce compte.', SVG.star, '#38f2ff'); refresh(); }))),
