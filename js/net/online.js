@@ -39,7 +39,9 @@ async function rpc(fn, args, opts = {}) {
   const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const tm = ctl ? setTimeout(() => ctl.abort(), opts.timeout || 9000) : 0;
   try {
-    const r = await fetch(CONFIG.online.url.replace(/\/+$/, '') + '/rest/v1/rpc/' + fn, {
+    // l'adresse peut être donnée avec ou sans « /rest/v1 » à la fin
+    const base = CONFIG.online.url.trim().replace(/\/+$/, '').replace(/\/rest\/v1$/, '');
+    const r = await fetch(base + '/rest/v1/rpc/' + fn, {
       method: 'POST', keepalive: !!opts.keepalive, signal: ctl ? ctl.signal : undefined,
       // nouvelle clé « publishable » (sb_publishable_…) : seulement dans apikey ; ancienne clé « anon » (eyJ…) : aussi en Bearer
       headers: Object.assign({ apikey: key, 'Content-Type': 'application/json' }, key.startsWith('eyJ') ? { Authorization: 'Bearer ' + key } : {}),
