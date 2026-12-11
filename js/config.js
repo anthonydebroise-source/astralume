@@ -60,7 +60,7 @@ export const CONFIG = {
   //   url : « Project URL » de Supabase, du genre https://abcdefgh.supabase.co
   //   cle : la clé « Publishable » (sb_publishable_…) ou l'ancienne clé « anon public » (eyJ…).
   //         Elle est faite pour être publique. Ne JAMAIS mettre la clé secrète (sb_secret_… / service_role).
-  online: { url: 'https://hrccwbevzonsaorsykbq.supabase.co', cle: '' },
+  online: { url: 'https://hrccwbevzonsaorsykbq.supabase.co', cle: 'sb_publishable_RuDafiVYx_S_Rhv8dVzrTQ_c_t68MF4' },
   // Cadeaux du parrainage : pour le nouveau joueur invité (une fois), et pour le parrain (par ami, jusqu'à « max » amis)
   parrainage: { filleul: { gems: 30, chest: 'prism' }, parrain: { gems: 25, chest: 'astral' }, max: 10 },
 
