@@ -173,6 +173,11 @@ grant execute on function public.parrainer(uuid, text) to anon, authenticated, s
 grant execute on function public.nb_filleuls(uuid) to anon, authenticated, service_role;
 grant execute on function public.journal(uuid, jsonb) to anon, authenticated, service_role;
 
+-- Clé secrète (analyse des statistiques, administration) : lecture des tables, et case « banni » modifiable.
+-- Les projets Supabase récents ne donnent plus ces droits automatiquement.
+grant select on public.joueurs, public.scores, public.evenements to service_role;
+grant update (banni) on public.joueurs to service_role;
+
 -- ---------- Vues d'analyse (lisibles seulement depuis le tableau de bord / la clé secrète) ----------
 create schema if not exists statistiques;
 revoke all on schema statistiques from anon, authenticated;
