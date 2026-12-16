@@ -19,7 +19,7 @@ function boards() {
   const A = activeEvent();
   const list = [
     { id: 'progression', name: 'Progression', unit: (v) => `niveau ${v}`, mine: () => S.maxLevel },
-    { id: 'survie', name: 'Survie', unit: (v) => fmt(v), mine: () => (S.modeBest && S.modeBest.endless && S.modeBest.endless.score) || 0 },
+    { id: 'survie-2', name: 'Survie', unit: (v) => fmt(v), mine: () => (S.modeBest && S.modeBest.endless && S.modeBest.endless.v === 2 && S.modeBest.endless.score) || 0 },
     { id: 'defi-' + dayNumber(), name: 'Défi du jour', unit: (v) => fmt(v), mine: () => (S.dailyCh && S.dailyCh.day === dayNumber() ? S.dailyCh.best : 0) },
     { id: 'ruee', name: 'Ruée', unit: (v) => fmt(v), mine: () => (S.modeBest && S.modeBest.rush && S.modeBest.rush.score) || 0 },
   ];

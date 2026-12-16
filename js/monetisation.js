@@ -75,8 +75,11 @@ export const product = (id) => CONFIG.products[id];
 export async function acheter(id) {
   const P = product(id);
   if (!P) return { ok: false };
-  logEvent(EVENTS.PURCHASE_CLICK, { produit: id, prix: P.price });
+  const bientot = !CONFIG.iap.real && !CONFIG.iap.simulation;
+  logEvent(EVENTS.PURCHASE_CLICK, { produit: id, prix: P.price, bientot });
   if (owned(id)) return { ok: true, deja: true };
+  // pas encore de vrais achats : on mesure seulement l'intérêt (clic) et on prévient le joueur
+  if (bientot) { await bientotDisponible(P); return { ok: false, bientot: true }; }
   const ok = CONFIG.iap.real ? await achatReel(P) : await achatSimule(P);
   if (!ok) return { ok: false, annule: true };
   memoriserAchat(id);
@@ -90,6 +93,17 @@ export async function restaurerAchats() {
   const rendus = [];
   for (const id of list) if (product(id) && !owned(id)) { accorder(id); rendus.push(id); }
   return { ok: true, rendus, total: list.length };
+}
+// Achats pas encore ouverts (version web de test) : simple fenêtre d'information, rien n'est donné
+function bientotDisponible(P) {
+  return new Promise((resolve) => {
+    const root = document.getElementById('ui') || document.body;
+    const ov = document.createElement('div');
+    ov.className = 'ad-sim';
+    ov.innerHTML = `<div class="ad-box"><small>BIENTÔT DISPONIBLE</small><b>${P.name} — ${P.price}</b><em>Les achats arriveront avec l'app sur l'App Store. Merci pour ton intérêt : il nous aide à préparer la suite !</em><div class="ad-row"><button class="btn gold small">Compris</button></div></div>`;
+    root.append(ov);
+    ov.addEventListener('click', (e) => { if (!e.target.closest('button')) return; ov.remove(); resolve(); });
+  });
 }
 // Achat simulé : fenêtre de confirmation (aucun paiement)
 function achatSimule(P) {

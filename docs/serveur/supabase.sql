@@ -80,8 +80,11 @@ end $$;
 -- Envoie un score (on garde le meilleur de chaque joueur pour chaque tableau)
 -- Anti-triche : le jeu compte 320 niveaux. Un niveau plus haut ne peut venir que d'un envoi trafiqué
 -- (hors du jeu) : le joueur est alors écarté du classement. Les scores démesurés sont refusés.
+-- Progression vérifiée : elle ne dépasse pas les niveaux réellement gagnés (journal « niveau_fin » de la campagne) ;
+-- sans journal (statistiques coupées), elle peut monter d'un niveau par tranche de 40 s depuis la dernière hausse (10 au plus d'un coup).
 create or replace function public.envoyer_score(p_id uuid, p_tableau text, p_score bigint)
 returns void language plpgsql security definer set search_path = public as $$
+declare v_cur bigint; v_maj timestamptz; v_gagnes int; v_ok bigint;
 begin
   if p_tableau !~ '^[a-z0-9-]{1,32}$' or p_score is null or p_score < 0 then return; end if;
   if not exists (select 1 from joueurs where id = p_id and not banni) then return; end if;
@@ -90,6 +93,15 @@ begin
     return;
   end if;
   if p_score > 500000000 then return; end if;
+  if p_tableau = 'progression' then
+    select score, maj_le into v_cur, v_maj from scores where joueur = p_id and tableau = 'progression';
+    select count(distinct (e.donnees->>'niveau')::int) into v_gagnes from evenements e
+    where e.joueur = p_id and e.nom = 'niveau_fin' and not (e.donnees ? 'mode')
+      and e.donnees->>'niveau' ~ '^[0-9]{1,3}$' and (e.donnees->>'niveau')::int between 1 and 320;
+    v_ok := greatest(coalesce(v_gagnes, 0) + 1,
+                     coalesce(v_cur, 1) + least(10, floor(extract(epoch from (now() - coalesce(v_maj, now() - interval '40 seconds'))) / 40)::int));
+    p_score := least(p_score, v_ok, 320);
+  end if;
   insert into scores (joueur, tableau, score) values (p_id, p_tableau, p_score)
   on conflict (joueur, tableau) do update set score = greatest(scores.score, excluded.score), maj_le = now()
   where excluded.score > scores.score;

@@ -10,7 +10,7 @@ export const NATIVE = !!(CAP && typeof CAP.isNativePlatform === 'function' && CA
 export const PLATFORM = NATIVE ? (typeof CAP.getPlatform === 'function' ? CAP.getPlatform() : 'native') : 'web';
 
 export const CONFIG = {
-  appVersion: '1.1.0',
+  appVersion: '1.2.0',
 
   // Adresse publique du jeu (version web) : sert à fabriquer les liens de partage (duel, défi du jour).
   // Vide = adresse de la page actuelle. Ici : la page publique GitHub Pages (celle du QR code de partage).
@@ -35,6 +35,7 @@ export const CONFIG = {
   // ---------- Achats intégrés ----------
   iap: {
     real: NATIVE && false,       // passer à « NATIVE » le jour où les achats Apple sont branchés
+    simulation: false,           // true = achats simulés (tests) ; false = « Bientôt disponible » tant que les vrais achats ne sont pas branchés
   },
   // Produits : l'identifiant doit être le même que dans App Store Connect.
   // Aucun produit payant ne donne de contenu aléatoire (coffres et roue = monnaie du jeu seulement).

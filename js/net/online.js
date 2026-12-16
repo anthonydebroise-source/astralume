@@ -67,10 +67,15 @@ export function bonjour(force = false) {
 }
 
 // ---------- Classement ----------
-// Tableaux : 'progression' (niveau atteint), 'survie', 'ruee', 'defi-<jour>', '<id d'événement>' (flocons)
+// Tableaux : 'progression' (niveau atteint), 'survie-2' (Survie depuis la v2 de la difficulté ; 'survie' = ancienne), 'ruee', 'defi-<jour>', '<id d'événement>' (flocons)
 export async function envoyerScore(tableau, score) {
   if (!enLigne() || !(score > 0)) return;
-  try { await bonjour(); await rpc('envoyer_score', { p_id: moi().id, p_tableau: tableau, p_score: Math.floor(score) }); } catch (_) { /* hors connexion : tant pis */ }
+  try {
+    await bonjour();
+    // progression : le serveur la vérifie avec les niveaux gagnés notés dans le journal → on envoie le journal d'abord
+    if (tableau === 'progression') for (let i = 0; i < 4 && file.length; i++) await vider();
+    await rpc('envoyer_score', { p_id: moi().id, p_tableau: tableau, p_score: Math.floor(score) });
+  } catch (_) { /* hors connexion : tant pis */ }
 }
 export async function meilleurs(tableau, n = 50) {
   await bonjour();

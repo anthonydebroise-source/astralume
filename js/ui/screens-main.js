@@ -4,7 +4,7 @@ import { SVG } from './icons.js';
 import { drawLogo, planetCanvas } from './art-ui.js';
 import { drawTitleScene, drawHangar, buildLogo } from './title.js';
 import { app } from '../app.js';
-import { S, saveSoon } from '../economy/save.js';
+import { S, saveSoon, save, exportSave, kvGet, kvSet } from '../economy/save.js';
 import { DIFFS, BOOSTS, SHIP_BY_ID, CUR } from '../economy/data.js';
 import { levelStars, worldStars, diffUnlocked, powerRating, recommendedPower, xpNeeded, starRewardsAvailable, canPay, pay, bundleEntries } from '../economy/economy.js';
 import { calendarIndex, calendarReward, claimDaily, missionsBadge, weekBonus } from '../economy/daily.js';
@@ -16,7 +16,9 @@ import { levelInfo, KIND_NAMES, TRAITS, CHALLENGES, WEEKLY, weekIndex, dailyMod,
 import { dayNumber } from '../engine/math.js';
 import { activeEvent, upcomingEvent, eventBadge, eventDates, untilText, evState } from '../economy/evenements.js';
 import { rdvTriesLeft, rdvState, rdvCountdown, rdvDayName, RDV_TIERS, rdvHoursLeft, isRdvDay } from '../economy/rdv.js';
-import { CONFIG } from '../config.js';
+import { CONFIG, NATIVE } from '../config.js';
+import { copier } from '../platform.js';
+import { logEvent, EVENTS } from '../stats.js';
 import { nouveauxFilleuls } from '../net/online.js';
 import { TICKER } from '../game/radio.js';
 import { SHIP_FX } from '../game/ships.js';
@@ -61,11 +63,54 @@ register('title', {
       h('div', { class: 'ver' }, 'v' + app.version + ' · aucune pub imposée'));
     drawTitleScene.slammed = false;
     widget(scene, (r, t) => drawTitleScene(r, t, S.ship));
-    el.addEventListener('click', () => { ensureAudio(); sfx.open(); music.play('menu'); go('hub', {}, false); });
+    el.addEventListener('click', () => { ensureAudio(); sfx.open(); music.play('menu'); if (!installHint(fromTitle)) fromTitle(); });
     return el;
   },
   enter() { music.play('title'); setMenuWorld(0); },
 });
+
+// Tout premier lancement (aucun niveau terminé) : on décolle directement pour le secteur 1, l'histoire viendra juste après
+function fromTitle() {
+  if (S.maxLevel <= 1 && !(S.lv && S.lv[1] && S.lv[1].some(Boolean)) && app.startLevel) { app.startLevel(1, 0, {}); return; }
+  go('hub', {}, false);
+}
+// ================= CONSEIL D'INSTALLATION (iPhone / iPad dans Safari) =================
+// Safari et l'app ajoutée à l'écran d'accueil n'ont PAS la même sauvegarde : on conseille d'installer avant de jouer.
+function iosSafari() {
+  if (NATIVE) return false;
+  try { if (window.top !== window) return false; } catch (e) { return false; } // intégré dans une autre page (aperçu)
+  const ua = navigator.userAgent || '';
+  const ios = /iP(hone|ad|od)/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const installed = navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  return ios && !installed;
+}
+function installHint(next) {
+  if (!iosSafari() || app.installHintShown || kvGet('conseil.safari', false)) return false;
+  app.installHintShown = true;
+  const played = S.maxLevel > 2;
+  let m;
+  const step = (n, html) => h('li', null, h('b', null, n), h('span', { html }));
+  m = modal([
+    h('div', { class: 'unl-new' }, 'AVANT DE JOUER'),
+    h('h2', { class: 'gold-t' }, 'Installe AstralFury'),
+    h('p', { class: 'center small' }, 'En plein écran, plus fluide, et ta progression reste bien au chaud :'),
+    h('ol', { class: 'inst-steps' },
+      step('1', 'Touche <b>Partager</b> <span class="inst-ic">⬆︎</span> en bas de Safari'),
+      step('2', 'Choisis <b>« Sur l’écran d’accueil »</b> (fais défiler si besoin)'),
+      step('3', 'Ouvre <b>AstralFury</b> depuis sa nouvelle icône')),
+    h('p', { class: 'center muted small' }, played
+      ? `Attention : Safari et l’app n’ont pas la même sauvegarde. Tu as déjà joué ici (niveau ${S.maxLevel}) : copie ton code, puis dans l’app : Réglages → « Restaurer depuis un code ».`
+      : 'Attention : Safari et l’app n’ont pas la même sauvegarde. Joue directement dans l’app pour ne rien perdre.'),
+    h('div', { style: 'display:flex;flex-direction:column;gap:8px;margin-top:4px' }, played ? btn('Copier mon code de sauvegarde', 'cyan wide', async () => {
+      save(); const code = exportSave();
+      if (await copier(code)) toast('Code copié', 'Colle-le dans l’app : Réglages → Restaurer depuis un code.', SVG.star, '#38f2ff');
+      else toast('Copie impossible', 'Dans le jeu : Réglages → Copier mon code de sauvegarde.', SVG.lock, '#ff4f6e');
+    }) : null,
+    btn('OK, je l’installe', 'gold wide', () => { logEvent(EVENTS.INSTALL_HINT, { choix: 'installer', niveau_max: S.maxLevel }); m.close(); }),
+    btn('Jouer dans Safari quand même', 'ghost small wide', () => { logEvent(EVENTS.INSTALL_HINT, { choix: 'safari', niveau_max: S.maxLevel }); kvSet('conseil.safari', true); m.close(); next(); })),
+  ], { dismiss: false });
+  return true;
+}
 
 // ================= ACCUEIL =================
 register('hub', {
@@ -389,9 +434,9 @@ export function pauseMenu(game) {
     h('p', { class: 'center muted' }, `Secteur ${game.def.code} · ${game.def.name}`),
     h('div', { class: 'pause-menu', style: 'margin:10px auto 0' },
       btn('Reprendre', 'primary big', () => { m.close(); game.resume(); }),
-      btn('Recommencer', '', () => { m.close(); app.restart(); }),
+      btn('Recommencer', '', () => { logEvent(EVENTS.LEVEL_QUIT, { niveau: game.def.L, mode: game.def.mode, temps: Math.round(game.stats.time || 0), action: 'recommencer' }); m.close(); app.restart(); }),
       tog('music', 'Musique'), tog('sfx', 'Bruitages'),
-      btn('Quitter le niveau', 'ghost', () => { m.close(); game.paused = false; game.finish(false); }))], { dismiss: false });
+      btn('Quitter le niveau', 'ghost', () => { logEvent(EVENTS.LEVEL_QUIT, { niveau: game.def.L, mode: game.def.mode, temps: Math.round(game.stats.time || 0), action: 'quitter' }); game.abandon = true; m.close(); game.paused = false; game.finish(false); }))], { dismiss: false });
 }
 
 // ================= MODES DE JEU =================
@@ -505,7 +550,7 @@ register('modes', {
         h('div', { class: 'rdv-tiers' }, ...RDV_TIERS.map((T, i) => h('span', { class: cd.today && RV2.best >= i ? 'got' : '', style: `--c:${T.col}` }, `${T.icon} ${T.name}`, h('small', null, T.need)))),
         4, weekly, '#ffb43a', null,
         cd.today ? (tl ? null : 'Plus d’essai aujourd’hui · à la semaine prochaine !') : `Revient ${rdvDayName()} · ${cd.text}`),
-      card('endless', 'SURVIE INFINIE', 'Vagues sans fin', 'Les vagues ne s’arrêtent jamais et deviennent de plus en plus coriaces. Pas de seconde chance : tiens le plus longtemps possible !', B.endless ? `Record : vague ${B.endless.n} · ${String(B.endless.score).padStart(8, '0')}` : 'Aucun record', 6, warp, '#38f2ff'),
+      card('endless', 'SURVIE INFINIE', 'Vagues sans fin', 'Les vagues ne s’arrêtent jamais et la menace grimpe à chaque palier. Pas de seconde chance : tiens le plus longtemps possible !', B.endless && B.endless.v === 2 ? `Record : vague ${B.endless.n} · ${String(B.endless.score).padStart(8, '0')}` : B.endless || B.endlessV1 ? 'Nouvelle Survie, plus intense : record à battre !' : 'Aucun record', 6, warp, '#38f2ff'),
       card('versus', 'MULTIJOUEUR', 'Duel fantôme · Course en direct', 'Défie tes amis : envoie un duel par message, ou affrontez-vous en direct à 2, 3 ou 4 pilotes.', S.duel && (S.duel.w || S.duel.l) ? `Duels : ${S.duel.w} victoire(s) · ${S.duel.l} défaite(s)` : 'Nouveau !', 3, versusArt, '#ff4fd8'),
       card('rush', 'RUÉE DES COLOSSES', '5 boss à la suite', 'Cinq colosses s’enchaînent, du plus faible au plus terrible. Bats-les tous pour un coffre astral.', B.rush ? `Record : ${B.rush.n} / 5 colosses` : 'Aucun record', 11, rush, '#ff3f6e'),
       h('div', { class: 'row', style: 'gap:8px;margin:4px 0 16px' }, btn('🏆 Classement', 'small', () => go('leaderboard')), h('div', { class: 'spacer' }), btn('🎨 Collection des événements', 'ghost small', () => go('collection')))));

@@ -60,7 +60,7 @@ export function offersBody() {
     refresh();
   });
   return [
-    CONFIG.iap.real ? null : h('div', { class: 'of-test' }, 'Mode test : les achats sont simulés, aucun paiement réel.'),
+    CONFIG.iap.real ? null : h('div', { class: 'of-test' }, CONFIG.iap.simulation ? 'Mode test : les achats sont simulés, aucun paiement réel.' : 'Bientôt disponible : les achats arriveront avec l’app sur l’App Store.'),
     offerCard('pass_vip', h('div', { class: 'muted small' }, `Vaisseau exclusif : ${SHIP_BY_ID[CONFIG.balance.vipShip].name}.`)),
     offerCard('pack_depart', packDetails()),
     h('p', { class: 'muted small center' }, 'Les coffres et la roue s’obtiennent uniquement avec la monnaie gagnée en jouant : aucun achat ne donne de contenu aléatoire.'),

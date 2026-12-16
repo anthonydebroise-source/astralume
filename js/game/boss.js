@@ -636,7 +636,8 @@ export class Boss {
     this.AA = this.imgArt ? this.imgArt.AA : BOSS_ART[this.archId] || null;
     if (this.imgArt) this.art = this.imgArt;
     else if (this.AA) this.art = buildBossArt(this.archId, this.col, clamp(view.rs * this.sc, 1, 3));
-    const hs = (g.D.bossHp ?? g.D.hp) * (this.mini ? 0.5 : 1) * (1 + this.tier * 0.15) * (g.def.L > 300 ? 1.2 : 1);
+    // gardiens : plus coriaces dès le secteur 11 (avant, ils tombaient en quelques secondes) ; les premiers restent doux pour les débutants
+    const hs = (g.D.bossHp ?? g.D.hp) * (this.mini ? (g.def.L > 30 ? 0.8 : g.def.L > 10 ? 0.65 : 0.5) : 1) * (1 + this.tier * 0.15) * (g.def.L > 300 ? 1.2 : 1);
     for (const p of this.parts) { p.hp = p.max = p.max * hs; p.boss = this; if (p.rate) p.rate *= 1 - this.tier * 0.07; }
     if (this.mini && !this.imgArt) this.parts = this.parts.filter((p, i) => p.kind !== 'arm' || i % 2 === 0 || this.archId === 'worm');
     this.core = this.parts.find((p) => p.kind === 'core');

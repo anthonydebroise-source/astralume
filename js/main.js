@@ -8,8 +8,8 @@ import { clearParticles, setParticleCap } from './engine/particles.js';
 import { initAudioUnlock, setAudioSettings, ensureAudio } from './audio/audio.js';
 import { sfx } from './audio/sfx.js';
 import { music } from './audio/music.js';
-import { load, S, save, saveSoon, initStorage, saveInfo } from './economy/save.js';
-import { give, grant, addXP, recordLevel, xpNeeded } from './economy/economy.js';
+import { load, S, save, saveSoon, initStorage, saveInfo, kvGet, kvSet } from './economy/save.js';
+import { give, grant, addXP, recordLevel, xpNeeded, fleetPower, overpowerMul } from './economy/economy.js';
 import { checkDaily, track } from './economy/daily.js';
 import { checkAchievements } from './economy/achievements.js';
 import { seasonGain } from './economy/season.js';
@@ -30,10 +30,11 @@ import './ui/screens-quest.js';
 import './ui/screens-offers.js';
 import { isLit } from './economy/quest.js';
 import { addTokens, activeEvent, evState } from './economy/evenements.js';
-import { initEnLigne, envoyerScore, codeEnAttente } from './net/online.js';
+import { initEnLigne, envoyerScore, codeEnAttente, vider } from './net/online.js';
 import './ui/screens-events.js';
 import './ui/screens-online.js';
-import { logEvent, logFirstOpen, EVENTS } from './stats.js';
+import { logEvent, logFirstOpen, EVENTS, initErreurs, noteErreur } from './stats.js';
+initErreurs(); // plantages notés dans les statistiques
 import { loadCustomDecor } from './game/customdecor.js';
 import { preloadShipImages } from './game/shipimages.js';
 import { warmSkins } from './game/hypercar.js';
@@ -70,12 +71,16 @@ app.startLevel = (L, diff, boosts = {}) => {
   resetInput();
   clearParticles();
   const def = buildLevel(L, diff);
-  logEvent(EVENTS.LEVEL_START, { niveau: L, difficulte: diff });
+  const over = overpowerMul(L, diff);
+  if (over > 1) { def.D.hp *= over; def.D.bossHp *= over; }
+  logEvent(EVENTS.LEVEL_START, { niveau: L, difficulte: diff, puissance: fleetPower(), renfort: Math.round(over * 100) / 100 });
   // On décolle toujours avec Étincelle et sans drone : les autres arrivent en capsules
-  const g = new Game(def, { ship: 'etincelle', drones: [], boosts });
+  const g = new Game(def, { ship: 'etincelle', drones: [], boosts, pilotHint: L <= 3 && !kvGet('astuce.pilotage', false) });
+  g.onPilotLearned = () => kvSet('astuce.pilotage', true);
   g.onEnd = (res) => endLevel(res);
   g.onDeath = (game) => continueMenu(game);
   g.onPause = () => pauseMenu(g);
+  if (over >= 1.15) g.later(3.2, () => g.msg('TA PUISSANCE LES INQUIÈTE : RENFORTS ALIENS !', '#ff8aa8', 14, 2));
   app.game = g;
   lastLevel = { L, diff };
   if (def.kind === 'challenge') setTimeout(() => { if (app.game === g) briefingMenu(g); }, 350);
@@ -129,12 +134,14 @@ app.quitToMenu = () => { if (app.game) app.game.quit(); app.game = null; clearPa
 
 function endMode(res) {
   const g = app.game, def = res.def, st = res.stats, victory = res.victory;
-  logEvent(victory ? EVENTS.LEVEL_COMPLETE : EVENTS.LEVEL_FAIL, { mode: def.mode, niveau: def.L, score: Math.round(st.score || 0), duree: Math.round(st.time || 0) });
+  logEvent(victory ? EVENTS.LEVEL_COMPLETE : EVENTS.LEVEL_FAIL, { mode: def.mode, niveau: def.L, score: Math.round(st.score || 0), duree: Math.round(st.time || 0), abandon: g && g.abandon ? true : undefined });
   const got = { coins: Math.round(st.coins), crystals: st.crystals, gems: st.gems, parts: st.parts };
   const bonus = { coins: 0, crystals: 0, gems: 0, parts: 0 };
   let chest = null, shardsN = 0, line = '';
   if (!S.modeBest) S.modeBest = {};
-  const best = S.modeBest[def.mode] || { score: 0, n: 0 };
+  // Survie v2 (difficulté qui monte bien plus vite) : nouveau record et nouveau classement, l'ancien record est gardé à part
+  if (def.mode === 'endless' && S.modeBest.endless && S.modeBest.endless.v !== 2) { S.modeBest.endlessV1 = S.modeBest.endless; delete S.modeBest.endless; }
+  const best = S.modeBest[def.mode] || (def.mode === 'endless' ? { score: 0, n: 0, v: 2 } : { score: 0, n: 0 });
   let versus = null;
   if (def.mode === 'duel' || def.mode === 'race') {
     const score = Math.round(st.score || 0), me = { name: app.pseudo(), score, color: '#38f2ff', me: true };
@@ -226,7 +233,7 @@ function endMode(res) {
   S.modeBest[def.mode] = best;
   S.best = Math.max(S.best || 0, score);
   // classement en ligne
-  if (def.mode === 'endless') envoyerScore('survie', score);
+  if (def.mode === 'endless') envoyerScore('survie-2', score);
   else if (def.mode === 'rush') envoyerScore('ruee', score);
   else if (def.mode === 'daily') envoyerScore('defi-' + def.daily, score);
   const total = {};
@@ -252,7 +259,7 @@ function endLevel(res) {
     if (A && !A.preview) envoyerScore(A.E.id, evState(A.E).tok); // classement des flocons
   }
   if (res.def.mode) { endMode(res); return; }
-  logEvent(res.victory ? EVENTS.LEVEL_COMPLETE : EVENTS.LEVEL_FAIL, { niveau: res.def.L, difficulte: res.def.diff, etoiles: res.stars || 0, score: Math.round(res.stats.score || 0), duree: Math.round(res.stats.time || 0) });
+  logEvent(res.victory ? EVENTS.LEVEL_COMPLETE : EVENTS.LEVEL_FAIL, { niveau: res.def.L, difficulte: res.def.diff, etoiles: res.stars || 0, score: Math.round(res.stats.score || 0), duree: Math.round(res.stats.time || 0), abandon: app.game && app.game.abandon ? true : undefined });
   const g = app.game;
   const def = res.def, st = res.stats, d = def.diff, L = def.L;
   const victory = res.victory;
@@ -349,7 +356,7 @@ function frame(now) {
       menuDraw();
       drawFlash();
     }
-  } catch (e) { console.error(e); }
+  } catch (e) { console.error(e); noteErreur(e, app.game ? 'jeu' : 'menu'); }
   trackFrame(dt);
   fpsTick(now);
   endFrameInput();
@@ -358,7 +365,14 @@ function frame(now) {
 
 // Pause automatique quand l'app passe en arrière-plan
 surPause(() => {
-  if (app.game && !app.game.paused && app.game.state === 'play') app.game.pause();
+  const g = app.game;
+  // statistiques : l'app passe en arrière-plan en plein niveau (souvent : le joueur ferme le jeu) — une fois par niveau
+  if (g && !g.finished && !g.hiddenLogged && g.state !== 'clear') {
+    g.hiddenLogged = true;
+    logEvent(EVENTS.LEVEL_HIDDEN, { niveau: g.def.L, mode: g.def.mode, temps: Math.round(g.stats.time || 0), vague: g.waveN || undefined, boss: g.boss ? true : undefined });
+    vider(true);
+  }
+  if (g && !g.paused && g.state === 'play') g.pause();
   save();
 });
 

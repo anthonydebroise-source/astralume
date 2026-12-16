@@ -16,6 +16,7 @@ import { Events } from './events.js';
 import { festiveInit, festiveTick, drawSnow, drawFrost } from './festive.js';
 import { Constellation } from './combo.js';
 import { Hud } from './hud.js';
+import { makePilotHint, updatePilotHint, drawPilotHint } from './pilothint.js';
 import { makePickup, updatePickups, drawPickups, drawCapsule, PK } from './pickups.js';
 import { haptic } from '../engine/haptics.js';
 import { logEvent, EVENTS } from '../stats.js';
@@ -264,6 +265,7 @@ export class Game {
     clearParticles();
     this.capGot = new Set(); this.capHold = null;
     this.capPlan = o.noCapsules ? [] : this.makeCapPlan();
+    this.pilotHint = o.pilotHint ? makePilotHint() : null; // tout premiers niveaux : « glisse ton doigt »
     if (def.perks && def.mode === 'endless') this.later(3.4, () => this.offerPerks('AMÉLIORATION DE DÉPART'));
     this.waveN = 0; this.rushKills = 0;
     if (def.mode === 'rush') { this.rushQ = def.rush.slice(); this.rushN = 0; this.rushWait = false; for (const b of this.rushQ) prebakeBoss(this, b.arch, false); }
@@ -493,7 +495,9 @@ export class Game {
       const last = this.tl.length ? this.tl[this.tl.length - 1].t : this.dirT;
       d.endlessK++;
       this.tl.push(...endlessChunk(d, Math.max(last, this.dirT) + 4, d.endlessK));
-      this.D = Object.assign({}, this.D, { hp: this.D.hp * 1.14, fire: this.D.fire * 1.05, loot: this.D.loot * 1.05 });
+      // la menace monte franchement à chaque palier (~1 min 45) : une partie dure en général 5 à 15 minutes
+      const k = d.endlessK, D0 = d.D;
+      this.D = Object.assign({}, this.D, { hp: this.D.hp * 1.3, fire: this.D.fire * (k <= 2 ? 1.12 : k <= 8 ? 1.2 : 1.25), bspd: Math.min(D0.bspd * 1.6, this.D.bspd * 1.05), loot: this.D.loot * 1.06 });
       // survie : de nouvelles capsules à reprendre aux aliens, pour changer encore de vaisseau
       if (!this.capPlan.length) { if (Math.random() < 0.75) this.capPlan.push({ at: 0, kind: 'shipcap' }); if (Math.random() < 0.5) this.capPlan.push({ at: 0, kind: 'dronecap' }); }
       this.later(2, () => this.msg('MENACE NIVEAU ' + (d.endlessK + 1) + ' !', '#ff8aa8', 20, 1.6));
@@ -1050,6 +1054,7 @@ export class Game {
     if (input.keys.Space) { input.keys.Space = false; this.player.trySpecial(); }
     if (this.ignoreTouch && input.down) { const d = input.down; input.down = false; this.updateWorld(dt); input.down = d; }
     else this.updateWorld(dt);
+    if (this.pilotHint) updatePilotHint(this, rawDt);
   }
   updateWorld(dt) {
     this.bg.swayX = (this.player.x - view.w / 2) * 0.55; // parallaxe quand le vaisseau se déplace
@@ -1354,6 +1359,7 @@ export class Game {
     this.drawHazards();
     if (this.boss && this.boss.drawFx) this.boss.drawFx();
     this.hud.draw();
+    if (this.pilotHint) drawPilotHint(this);
     this.drawEB(); // tirs ennemis tout en haut : jamais cachés par un message, le bandeau de Lyra ou le bouton Spéciale
     if (this.vs) this.vs.drawHud(this);
     this.drawCine();

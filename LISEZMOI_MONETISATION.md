@@ -2,6 +2,7 @@
 
 Ce guide explique comment le jeu est préparé pour devenir une app iPhone (Capacitor), avec des pubs à récompense et des achats intégrés.
 **Aujourd'hui, tout est simulé** : aucune vraie pub, aucun vrai paiement. Le jeu se joue en entier sans rien payer.
+Les boutons d'achat affichent « Bientôt disponible » (le clic est quand même compté dans les statistiques : `achat_clic` avec `bientot: true`). Pour retrouver les achats simulés pendant des tests, mettre `iap.simulation: true` dans `js/config.js`.
 
 ---
 

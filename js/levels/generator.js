@@ -106,16 +106,18 @@ export function buildLevel(L, diff) {
   const P = DIFF_P[diff];
   const prog = L - 1;
   const W = info.world;
+  // au-delà du secteur 30 (pilotes aguerris) : aliens un peu plus solides, tirs plus nourris et plus rapides, vagues plus fournies
+  const vet = Math.max(0, prog - 29);
   const def = {
     ...info, diff, pal: W.pal, seed: hash32(L, 7),
     D: {
       // résistance : suit la puissance d'un pilote qui s'améliore régulièrement (voir curve.js)
-      hp: hpCurve(prog) * P.hp * (info.trait === 'blindes' ? 1.35 : 1) * (info.trait === 'essaim' ? 0.7 : 1),
+      hp: hpCurve(prog) * P.hp * (info.trait === 'blindes' ? 1.35 : 1) * (info.trait === 'essaim' ? 0.7 : 1) * (1 + Math.min(0.3, vet * 0.004)),
       // colosses : montée plus douce, sinon les combats durent trop longtemps
-      bossHp: Math.pow(hpCurve(prog), 0.8) * P.hp * (info.trait === 'blindes' ? 1.2 : 1),
-      fire: P.fire * (0.45 + 0.55 * Math.min(1, prog / 45)) * (L <= 2 ? 0.4 : 1),
-      bspd: P.bspd * (1 + Math.min(0.3, prog * 0.0012)),
-      dens: P.dens * (info.trait === 'essaim' ? 1.45 : 1),
+      bossHp: Math.pow(hpCurve(prog), 0.8) * P.hp * (info.trait === 'blindes' ? 1.2 : 1) * (1 + Math.min(0.5, vet * 0.007)),
+      fire: P.fire * (0.45 + 0.55 * Math.min(1, prog / 45)) * (L <= 2 ? 0.4 : 1) * (1 + Math.min(0.6, vet * 0.006)),
+      bspd: P.bspd * (1 + Math.min(0.3, prog * 0.0012)) * (1 + Math.min(0.12, vet * 0.0015)),
+      dens: P.dens * (info.trait === 'essaim' ? 1.45 : 1) * (1 + Math.min(0.25, vet * 0.003)),
       loot: P.loot * (0.6 + 0.018 * prog) * (info.trait === 'blindes' ? 1.25 : 1) * (info.trait === 'tresor' ? 1.5 : 1) * (info.trait === 'nuit' ? 1.3 : 1),
       prog,
     },
@@ -183,9 +185,10 @@ function buildWaves(def, rng, forced, full) {
   if (def.L <= 2) pool = ['globule', 'dardeur', 'tournoyeur'];
   else if (def.L <= 6) pool = pool.filter((t) => !['pondeuse', 'serpent', 'phasme', 'cuirasse'].includes(t)).concat(['globule']);
   if (def.trait === 'tresor') pool.push('mimique');
-  const nW = forced || (12 + Math.min(5, Math.floor(prog / 40)) + rng.int(0, 2) + (def.trait === 'ruee' ? 2 : 0));
+  // secteur 1 : plus court et plus nerveux (premières secondes du jeu : de l'action tout de suite)
+  const nW = forced || (def.L === 1 ? 10 : 12 + Math.min(5, Math.floor(prog / 40)) + rng.int(0, 2) + (def.trait === 'ruee' ? 2 : 0));
   const gap = def.trait === 'ruee' ? 0.7 : 1;
-  let t = 2.6;
+  let t = def.L <= 2 && full ? 1.7 : 2.6;
   const lastT = [], lastF = [];
   const eventAt = full ? rng.int(2, Math.max(3, nW - 3)) : -1;
   const event2At = full && prog > 60 && rng.chance(0.35) ? Math.min(nW - 2, eventAt + 3) : -1;
@@ -212,12 +215,12 @@ function buildWaves(def, rng, forced, full) {
   const smalls = pool.filter((x) => CLS[x] === 's' && x !== 'mimique');
   // Chorégraphies (parades) : les aliens entrent en figures puis se rangent en formation
   const parades = [];
-  if (full) { parades.push(1); if (def.L >= 4) parades.push(Math.floor(nW * 0.5)); if (def.L >= 10) parades.push(nW - 2); }
+  if (full) { parades.push(def.L <= 2 ? 5 : 1); if (def.L >= 4) parades.push(Math.floor(nW * 0.5)); if (def.L >= 10) parades.push(nW - 2); }
   else parades.push(0);
   let paradeN = 0;
   // Ballets : grandes vagues de 16 à 34 aliens (entrées en figures, formes qui se transforment, salves synchronisées)
   const ballets = [];
-  if (full) { ballets.push(1); if (def.L >= 3) ballets.push(Math.floor(nW * 0.48)); if (def.L >= 6) ballets.push(Math.floor(nW * 0.78)); }
+  if (full) { ballets.push(def.L <= 2 ? 3 : 1); if (def.L >= 3) ballets.push(Math.floor(nW * 0.48)); if (def.L >= 6) ballets.push(Math.floor(nW * 0.78)); }
   const ENTRIES = rng.shuffle(['streams', 'helix', 'vortex', 'burst', 'sides', 'rain']);
   let balletN = 0;
   for (let w = 0; w < nW; w++) {
@@ -397,7 +400,8 @@ export function buildEndless(Lbase, seed = Date.now()) {
   return def;
 }
 export function endlessChunk(def, t0, k) {
-  const tmp = { ...def, timeline: [], D: { ...def.D, prog: def.D.prog + k * 18, dens: def.D.dens * (1 + k * 0.08) }, L: def.L + k * 6, trait: null };
+  const sv = def.mode === 'endless'; // Survie : vagues plus denses palier après palier
+  const tmp = { ...def, timeline: [], D: { ...def.D, prog: def.D.prog + k * (sv ? 24 : 18), dens: def.D.dens * (sv ? Math.min(3, 1 + k * 0.2) : 1 + k * 0.08) }, L: def.L + k * (sv ? 8 : 6), trait: null };
   buildWaves(tmp, new RNG(hash32(def.endlessSeed, k)), 12, true);
   return tmp.timeline.filter((e) => e.kind === 'wave' || e.kind === 'event' || (e.kind === 'radio' && e.key !== 'start' && e.key !== 'trait')).map((e) => ({ ...e, t: e.t + t0, chunk: k }));
 }
