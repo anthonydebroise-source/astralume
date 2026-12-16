@@ -24,6 +24,9 @@ create table if not exists public.joueurs (
   vu_le timestamptz not null default now()
 );
 
+-- Joueur écarté du classement (triche) : cocher « banni » dans Table Editor > joueurs. Ses données restent pour les statistiques.
+alter table public.joueurs add column if not exists banni boolean not null default false;
+
 create table if not exists public.scores (
   joueur uuid not null references public.joueurs(id) on delete cascade,
   tableau text not null,                       -- 'progression', 'survie', 'defi-20429', 'noel2026'…
@@ -75,11 +78,18 @@ begin
 end $$;
 
 -- Envoie un score (on garde le meilleur de chaque joueur pour chaque tableau)
+-- Anti-triche : le jeu compte 320 niveaux. Un niveau plus haut ne peut venir que d'un envoi trafiqué
+-- (hors du jeu) : le joueur est alors écarté du classement. Les scores démesurés sont refusés.
 create or replace function public.envoyer_score(p_id uuid, p_tableau text, p_score bigint)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  if p_tableau !~ '^[a-z0-9-]{1,32}$' or p_score is null or p_score < 0 or p_score > 2000000000 then return; end if;
-  if not exists (select 1 from joueurs where id = p_id) then return; end if;
+  if p_tableau !~ '^[a-z0-9-]{1,32}$' or p_score is null or p_score < 0 then return; end if;
+  if not exists (select 1 from joueurs where id = p_id and not banni) then return; end if;
+  if p_tableau = 'progression' and p_score > 320 then
+    update joueurs set banni = true where id = p_id;
+    return;
+  end if;
+  if p_score > 500000000 then return; end if;
   insert into scores (joueur, tableau, score) values (p_id, p_tableau, p_score)
   on conflict (joueur, tableau) do update set score = greatest(scores.score, excluded.score), maj_le = now()
   where excluded.score > scores.score;
@@ -91,7 +101,7 @@ returns table (rang bigint, pseudo text, score bigint, moi boolean)
 language sql security definer set search_path = public stable as $$
   select rank() over (order by s.score desc) as rang, j.pseudo, s.score, (s.joueur = p_id) as moi
   from scores s join joueurs j on j.id = s.joueur
-  where s.tableau = p_tableau
+  where s.tableau = p_tableau and not j.banni
   order by s.score desc, s.maj_le asc
   limit least(greatest(coalesce(p_nombre, 50), 1), 100);
 $$;
@@ -100,10 +110,10 @@ $$;
 create or replace function public.mon_rang(p_tableau text, p_id uuid)
 returns table (rang bigint, score bigint, total bigint)
 language sql security definer set search_path = public stable as $$
-  select (select count(*) + 1 from scores x where x.tableau = p_tableau and x.score > s.score) as rang,
+  select (select count(*) + 1 from scores x join joueurs jx on jx.id = x.joueur where x.tableau = p_tableau and not jx.banni and x.score > s.score) as rang,
          s.score,
-         (select count(*) from scores y where y.tableau = p_tableau) as total
-  from scores s where s.tableau = p_tableau and s.joueur = p_id;
+         (select count(*) from scores y join joueurs jy on jy.id = y.joueur where y.tableau = p_tableau and not jy.banni) as total
+  from scores s join joueurs j on j.id = s.joueur where s.tableau = p_tableau and s.joueur = p_id and not j.banni;
 $$;
 
 -- Parrainage : le filleul donne le code de son parrain (une seule fois)
@@ -142,6 +152,10 @@ begin
   from jsonb_array_elements(p_evenements) with ordinality as a(e, n)
   where n <= 50 and e->>'nom' is not null;
 end $$;
+
+-- Nettoyage : scores impossibles déjà enregistrés → joueur écarté du classement (réversible : décocher « banni »)
+update public.joueurs set banni = true
+where not banni and id in (select joueur from public.scores where (tableau = 'progression' and score > 320) or score > 500000000);
 
 -- Le jeu (clé publique) peut appeler ces fonctions, et seulement elles
 revoke all on function public.bonjour(uuid, text, text, text) from public;
