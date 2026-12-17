@@ -68,7 +68,7 @@ def('globule', {
     c.fillStyle = '#fff4e0';
     c.beginPath(); c.moveTo(-r * 0.3, r * 0.42); c.lineTo(-r * 0.2, r * 0.72); c.lineTo(-r * 0.1, r * 0.44); c.moveTo(r * 0.1, r * 0.44); c.lineTo(r * 0.2, r * 0.72); c.lineTo(r * 0.3, r * 0.42); c.fill();
   },
-  fire(e, g) { aimed(g, e.x, e.y + 6, 150, 1); },
+  fire(e, g) { aimed(g, e.x, e.y + 6, 150, 1, 0, 'goo'); },
 });
 
 def('dardeur', {
@@ -141,7 +141,7 @@ def('tournoyeur', {
     slitEye(c, 0, 0, r * 0.4, e, blinkOf(e, t));
     c.restore();
   },
-  fire(e, g) { ring(g, e.x, e.y, 5, 120, e.face - Math.PI / 2, 'needle'); },
+  fire(e, g) { ring(g, e.x, e.y, 5, 120, e.face - Math.PI / 2, 'star'); },
 });
 
 const SPLIT = [{ r: 20, hp: 26 }, { r: 14, hp: 10 }, { r: 9, hp: 4 }];
@@ -163,7 +163,7 @@ def('scindeur', {
     }
     if (gen < 2) { c.strokeStyle = rgba('#ffffff', 0.35 + 0.25 * Math.sin(t * 5)); c.lineWidth = 1; c.beginPath(); c.moveTo(0, -r * 0.8); c.lineTo(0, r * 0.8); c.stroke(); }
   },
-  fire(e, g) { if ((e.data.gen || 0) === 0) aimed(g, e.x, e.y, 120, 1, 0, 'big'); },
+  fire(e, g) { if ((e.data.gen || 0) === 0) aimed(g, e.x, e.y, 120, 1, 0, 'cell'); },
   death(e, g) {
     const gen = e.data.gen || 0;
     if (gen >= 2) return;
@@ -184,8 +184,8 @@ def('nautile', {
     if (d.cd <= 0) {
       d.cd = 0.17 / Math.max(0.35, g.D.fire);
       d.a = (d.a || 0) + 0.43;
-      shoot(g, e.x, e.y, d.a, 115, 'orb');
-      shoot(g, e.x, e.y, d.a + Math.PI, 115, 'orb');
+      shoot(g, e.x, e.y, d.a, 115, 'spiral');
+      shoot(g, e.x, e.y, d.a + Math.PI, 115, 'spiral');
     }
   },
   draw(c, e, t) {
@@ -212,7 +212,7 @@ def('spectre', {
     if (ph < 1.8) { e.alpha = Math.min(1, e.alpha + dt * 5); e.hidden = false; }
     else if (ph < 2.1) { e.alpha = Math.max(0.1, e.alpha - dt * 4); }
     else if (ph < 3.1) { e.alpha = 0.1; e.hidden = true; e.x += Math.sin(e.t * 2 + e.seed) * 50 * dt; }
-    else { e.alpha = Math.min(1, e.alpha + dt * 4); e.hidden = false; if (!d.fired) { d.fired = true; if (nfire(g) && e.y > view.safeT + 20) aimed(g, e.x, e.y, 160, 3, 0.22, 'needle'); } }
+    else { e.alpha = Math.min(1, e.alpha + dt * 4); e.hidden = false; if (!d.fired) { d.fired = true; if (nfire(g) && e.y > view.safeT + 20) aimed(g, e.x, e.y, 160, 3, 0.22, 'wisp'); } }
     if (ph < 1) d.fired = false;
   },
   draw(c, e, t) {
@@ -293,7 +293,7 @@ def('meduse', {
     c.fillStyle = e.c2;
     for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(Math.cos(i * 1.57 + t) * r * 0.25, -r * 0.35 + Math.sin(i * 1.57 + t) * r * 0.14, r * 0.08, 0, TAU); c.fill(); }
   },
-  fire(e, g) { ring(g, e.x, e.y, 10 + Math.round(g.D.fire * 2), 105, rand(TAU)); },
+  fire(e, g) { ring(g, e.x, e.y, 10 + Math.round(g.D.fire * 2), 105, rand(TAU), 'ring'); },
 });
 
 def('mante', {
@@ -314,7 +314,7 @@ def('mante', {
     c.fillStyle = e.c2;
     c.beginPath(); c.ellipse(-r * 0.3, r * 0.4, r * 0.18, r * 0.12, 0.6, 0, TAU); c.ellipse(r * 0.3, r * 0.4, r * 0.18, r * 0.12, -0.6, 0, TAU); c.fill();
   },
-  fire(e, g) { burst(g, e, 3, 0.1, () => aimed(g, e.x, e.y + e.r * 0.8, 235, 1, 0, 'needle')); },
+  fire(e, g) { burst(g, e, 3, 0.1, () => aimed(g, e.x, e.y + e.r * 0.8, 235, 1, 0, 'sickle')); },
 });
 
 def('pondeuse', {
@@ -344,7 +344,7 @@ def('pondeuse', {
       c.beginPath(); c.arc(Math.cos(a) * d, Math.sin(a) * d, r * (0.11 + 0.03 * p), 0, TAU); c.fill();
     }
   },
-  fire(e, g) { ring(g, e.x, e.y, 8, 90, rand(TAU), 'big'); },
+  fire(e, g) { ring(g, e.x, e.y, 8, 90, rand(TAU), 'egg'); },
 });
 
 def('larve', {
@@ -459,7 +459,7 @@ def('serpent', {
     eye(c, -r * 0.42, r * 0.35, r * 0.24, 0, 1, '#ffd23f', 1);
     eye(c, r * 0.42, r * 0.35, r * 0.24, 0, 1, '#ffd23f', 1);
   },
-  fire(e, g) { fan(g, e.x, e.y + e.r, Math.PI / 2, 3, 0.5, 150, 'needle'); },
+  fire(e, g) { fan(g, e.x, e.y + e.r, Math.PI / 2, 3, 0.5, 150, 'fang'); },
 });
 def('serpentSeg', {
   name: 'Anneau', hp: 14, r: 11, coins: 1, rate: 5,
@@ -487,7 +487,7 @@ def('serpentSeg', {
     c.fillStyle = rgba(e.c2, 0.6 + 0.4 * Math.sin(t * 6 + e.data.idx));
     c.beginPath(); c.arc(0, 0, r * 0.32, 0, TAU); c.fill();
   },
-  fire(e, g) { if (e.data.idx % 3 === 0) aimed(g, e.x, e.y, 130, 1); },
+  fire(e, g) { if (e.data.idx % 3 === 0) aimed(g, e.x, e.y, 130, 1, 0, 'fang'); },
 });
 
 def('spore', {
@@ -498,7 +498,7 @@ def('spore', {
   death(e, g) {
     if (g.def.noFire) return;
     const n = [6, 8, 10][g.diff];
-    ring(g, e.x, e.y, n, 95, rand(TAU), 'orb');
+    ring(g, e.x, e.y, n, 95, rand(TAU), 'spore');
     fx.ring(e.x, e.y, 4, 40, 0.3, e.c2, 2);
   },
   draw(c, e, t) {
@@ -532,7 +532,7 @@ def('cuirasse', {
       c.strokeStyle = 'rgba(255,255,255,0.5)'; c.lineWidth = 1; c.beginPath(); c.moveTo(0, -r * 0.95); c.lineTo(0, r * 0.5); c.stroke();
     }
   },
-  fire(e, g) { shoot(g, e.x - 7, e.y + e.r, Math.PI / 2, 210, 'needle'); shoot(g, e.x + 7, e.y + e.r, Math.PI / 2, 210, 'needle'); },
+  fire(e, g) { shoot(g, e.x - 7, e.y + e.r, Math.PI / 2, 210, 'bolt'); shoot(g, e.x + 7, e.y + e.r, Math.PI / 2, 210, 'bolt'); },
 });
 
 def('raie', {
@@ -570,7 +570,7 @@ def('phasme', {
     } else if (d.ph >= 2.3 && d.ph < 2.6) { e.alpha = (d.ph - 2.3) / 0.3; }
     else if (d.ph >= 2.6) {
       e.alpha = 1; e.hidden = false; d.ph = 0; d.jumped = false;
-      if (nfire(g)) ring(g, e.x, e.y, 6 + Math.round(g.D.fire * 3), 120, rand(TAU), 'needle');
+      if (nfire(g)) ring(g, e.x, e.y, 6 + Math.round(g.D.fire * 3), 120, rand(TAU), 'wisp');
       d.jumps = (d.jumps || 0) + 1;
       if (d.jumps > 4) { e.path = { k: 'hover', t: 0, tx: e.x, ty: e.y, inDur: 0.01, stay: 0, exit: 'up', sway: 0 }; e.path.x0s = e.x; e.path.y0s = e.y; }
     }
@@ -678,11 +678,11 @@ def('emetteur', {
     d.a = (d.a || 0) + dt * (d.k % 2 ? 1.6 : -1.3);
     const k = d.k % 5;
     if (d.cd <= 0) {
-      if (k === 0) { d.cd = 0.11; shoot(g, e.x, e.y, d.a * 2, 120); shoot(g, e.x, e.y, d.a * 2 + Math.PI, 120); }
-      else if (k === 1) { d.cd = 0.75; ring(g, e.x, e.y, 14, 100, d.a); }
-      else if (k === 2) { d.cd = 0.5; aimed(g, e.x, e.y, 170, 3, 0.3, 'needle'); }
-      else if (k === 3) { d.cd = 0.16; shoot(g, e.x, e.y, Math.PI / 2 + Math.sin(e.t * 2.5) * 1.1, 150, 'needle'); }
-      else { d.cd = 1; flower(g, e.x, e.y, 16, 130, d.a); }
+      if (k === 0) { d.cd = 0.11; shoot(g, e.x, e.y, d.a * 2, 120, 'bit'); shoot(g, e.x, e.y, d.a * 2 + Math.PI, 120, 'bit'); }
+      else if (k === 1) { d.cd = 0.75; ring(g, e.x, e.y, 14, 100, d.a, 'bit'); }
+      else if (k === 2) { d.cd = 0.5; aimed(g, e.x, e.y, 170, 3, 0.3, 'spark', { color: '#4fffd2' }); }
+      else if (k === 3) { d.cd = 0.16; shoot(g, e.x, e.y, Math.PI / 2 + Math.sin(e.t * 2.5) * 1.1, 150, 'spark', { color: '#4fffd2' }); }
+      else { d.cd = 1; flower(g, e.x, e.y, 16, 130, d.a, 'bit'); }
     }
   },
   draw(c, e, t) {
@@ -714,7 +714,7 @@ gdef('tourelle', {
     c.fillStyle = '#fff'; c.beginPath(); c.arc(0, r * 0.25, r * 0.16, 0, TAU); c.fill();
     c.restore();
   },
-  fire(e, g) { const a = e.data.aim ?? Math.PI / 2; const x = e.x + Math.cos(a) * e.r, y = e.y + Math.sin(a) * e.r; aimed(g, x, y, 150, g.diff >= 1 ? 2 : 1, 0.12); },
+  fire(e, g) { const a = e.data.aim ?? Math.PI / 2; const x = e.x + Math.cos(a) * e.r, y = e.y + Math.sin(a) * e.r; aimed(g, x, y, 150, g.diff >= 1 ? 2 : 1, 0.12, 'bolt'); },
 });
 
 gdef('fleurcanon', {
@@ -751,7 +751,7 @@ gdef('fouisseur', {
     const p = d.ph < 1.4 ? 0 : d.ph < 1.65 ? (d.ph - 1.4) / 0.25 : d.ph < 2.75 ? 1 : 1 - (d.ph - 2.75) / 0.25;
     d.pop = p;
     e.hidden = p < 0.35;
-    if (d.ph >= 1.65 && !d.fired) { d.fired = true; if (nfire(g) && e.y > 0 && e.y < view.h * 0.8) aimed(g, e.x, e.y, 155, 3, 0.25); }
+    if (d.ph >= 1.65 && !d.fired) { d.fired = true; if (nfire(g) && e.y > 0 && e.y < view.h * 0.8) aimed(g, e.x, e.y, 155, 3, 0.25, 'pebble'); }
     if (d.ph < 1.4) d.fired = false;
   },
   draw(c, e, t) {
@@ -803,7 +803,7 @@ gdef('rampeur', {
     c.beginPath(); c.ellipse(0, 0, r * 0.7, r, 0, 0, TAU); c.fillStyle = bodyGrad(c, e.c1, r, 'ra'); c.fill(); c.lineWidth = 1.5; c.stroke();
     c.fillStyle = e.c2; for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(0, -r * 0.5 + i * r * 0.45, r * 0.15, 0, TAU); c.fill(); }
   },
-  fire(e, g) { aimed(g, e.x, e.y, 170, 2, 0.15, 'needle'); },
+  fire(e, g) { aimed(g, e.x, e.y, 170, 2, 0.15, 'goo'); },
 });
 
 gdef('geode', {
@@ -837,7 +837,7 @@ gdef('canon', {
     c.restore();
   },
   fire(e, g) {
-    burst(g, e, 3, 0.12, () => { const a = e.data.aim ?? Math.PI / 2; e.data.kick = e.t; for (const s of [-5, 5]) shoot(g, e.x + Math.cos(a + Math.PI / 2) * s + Math.cos(a) * e.r, e.y + Math.sin(a + Math.PI / 2) * s + Math.sin(a) * e.r, a, 175, 'orb'); });
+    burst(g, e, 3, 0.12, () => { const a = e.data.aim ?? Math.PI / 2; e.data.kick = e.t; for (const s of [-5, 5]) shoot(g, e.x + Math.cos(a + Math.PI / 2) * s + Math.cos(a) * e.r, e.y + Math.sin(a + Math.PI / 2) * s + Math.sin(a) * e.r, a, 175, 'bolt'); });
   },
 });
 

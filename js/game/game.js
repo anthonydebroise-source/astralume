@@ -17,6 +17,7 @@ import { festiveInit, festiveTick, drawSnow, drawFrost } from './festive.js';
 import { Constellation } from './combo.js';
 import { Hud } from './hud.js';
 import { makePilotHint, updatePilotHint, drawPilotHint } from './pilothint.js';
+import { ALIEN_EB } from './ebkinds.js';
 import { makePickup, updatePickups, drawPickups, drawCapsule, PK } from './pickups.js';
 import { haptic } from '../engine/haptics.js';
 import { logEvent, EVENTS } from '../stats.js';
@@ -55,6 +56,8 @@ const BK = {
   bubble: { r: 9, hr: 8 }, bell: { r: 7, hr: 6.2 }, seed: { r: 5.5, hr: 5 }, blade: { r: 6, orient: 1, hr: 3.2, hl: 9, wide: 1 }, spark: { r: 3.6, orient: 1, hr: 2.4, hl: 8 },
   fire: { r: 6, hr: 5.4 }, rock: { r: 8, grav: 260, hr: 7.8 }, claw: { r: 12, orient: 1, hr: 10.5 }, pulse: { r: 6, hr: 5.4 },
 };
+// tirs propres à chaque famille d'aliens (gouttes d'acide, étoiles, anneaux, faux, œufs, crocs, traceurs…)
+for (const k in ALIEN_EB) BK[k] = ALIEN_EB[k].K;
 const HIT_R = 5; // rayon du vaisseau face aux tirs : celui de l'anneau rouge du point d'impact (5,2)
 // distance² entre le vaisseau et la zone pleine d'un tir (cercle, ou segment pour les tirs allongés)
 function ebDist2(b, px, py) {
@@ -153,6 +156,7 @@ function ebSprite(kind, color) {
   if (kind === 'orb') return dangerOrb(color, 4.8);
   if (kind === 'pulse') return dangerOrb(color, 6);
   if (BOSS_EB[kind]) return BOSS_EB[kind](color);
+  if (ALIEN_EB[kind]) return ALIEN_EB[kind].draw(color);
   if (kind === 'big') return dangerOrb(color, 8);
   return sprite('eb' + kind + color, 30, 30, (g) => {
     g.translate(15, 15);
@@ -350,9 +354,9 @@ export class Game {
   spawnEB(x, y, vx, vy, kind = 'orb', o) {
     if (this.ebs.length > 650 || this.def.noFireAll) return null;
     const K = BK[kind] || BK.orb;
-    const color = (o && o.color) || (kind === 'needle' || kind === 'shard' ? this.pal.bullet2 : this.pal.bullet);
+    const color = (o && o.color) || K.col || (kind === 'needle' || kind === 'shard' ? this.pal.bullet2 : this.pal.bullet);
     const m = this.D.bspd * (this.perks && this.perks.slow ? 1 - 0.12 * this.perks.slow : 1);
-    const b = { x, y, vx: vx * m, vy: vy * m, kind, K, r: K.r, grav: K.grav || 0, t: 0, dead: false, orient: K.orient, spr: ebSprite(kind, color), color };
+    const b = { x, y, vx: vx * m, vy: vy * m, kind, K, r: K.r, grav: K.grav || 0, t: 0, dead: false, orient: K.orient, spin: K.spin || 0, ph: K.spin ? Math.random() * TAU : 0, spr: ebSprite(kind, color), color };
     this.ebs.push(b);
     return b;
   }
@@ -1685,6 +1689,7 @@ export class Game {
     for (const b of this.ebs) {
       const s = b.spr;
       if (b.orient) { setRT(b.x, b.y, Math.atan2(b.vy, b.vx) + Math.PI / 2); ctx.drawImage(s.c, -s.hw, -s.hh, s.w, s.h); rot = true; }
+      else if (b.spin) { setRT(b.x, b.y, b.t * b.spin + b.ph); ctx.drawImage(s.c, -s.hw, -s.hh, s.w, s.h); rot = true; } // étoiles, spirales, spores… qui tournent sur elles-mêmes
       else { if (rot) { baseT(); rot = false; } ctx.drawImage(s.c, b.x - s.hw, b.y - s.hh, s.w, s.h); }
     }
     baseT();

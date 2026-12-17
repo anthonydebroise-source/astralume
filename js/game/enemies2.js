@@ -122,7 +122,7 @@ def('obus', {
     e.scale = 1 + Math.sin(u * Math.PI) * 0.6;
     if (u >= 1) {
       e.dead = true;
-      if (!g.def.noFire) ring(g, e.x, e.y, 8 + g.diff * 2, 110, rand(TAU), 'orb');
+      if (!g.def.noFire) ring(g, e.x, e.y, 8 + g.diff * 2, 110, rand(TAU), 'ember');
       fx.ring(e.x, e.y, 4, 50, 0.35, g.pal.bullet, 3); fx.flash(e.x, e.y, 30, 0.25, g.pal.bullet);
       sfx.explode(1);
     }

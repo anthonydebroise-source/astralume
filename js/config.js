@@ -10,7 +10,7 @@ export const NATIVE = !!(CAP && typeof CAP.isNativePlatform === 'function' && CA
 export const PLATFORM = NATIVE ? (typeof CAP.getPlatform === 'function' ? CAP.getPlatform() : 'native') : 'web';
 
 export const CONFIG = {
-  appVersion: '1.2.0',
+  appVersion: '1.2.1',
 
   // Adresse publique du jeu (version web) : sert à fabriquer les liens de partage (duel, défi du jour).
   // Vide = adresse de la page actuelle. Ici : la page publique GitHub Pages (celle du QR code de partage).
