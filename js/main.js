@@ -346,10 +346,12 @@ function frame(now) {
   const step = Math.min(dt, 1 / 30);
   applyResize();
   try {
-    if (app.game) {
-      app.game.update(step);
+    const g = app.game;
+    if (g) {
+      g.update(step);
       updateCam(dt);
-      app.game.draw();
+      // la partie a pu se terminer pendant update (retour aux menus) : on ne la dessine plus
+      if (app.game === g) g.draw();
     } else {
       menuUpdate(step);
       updateCam(dt);
