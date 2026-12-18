@@ -13,6 +13,7 @@ import { drawHypercar } from '../game/hypercar.js';
 import { decodeDuel, duelLink } from '../net/ghost.js';
 import { partager, copier, lienPartage } from '../platform.js';
 import { LiveLink, relayURL } from '../net/live.js';
+import { bonjour } from '../net/online.js';
 
 const topbar = (title) => h('div', { class: 'topbar' }, iconBtn(SVG.back, back, 'Retour'), h('div', { class: 'title' }, title), curBar());
 const pad = (n) => String(Math.max(0, Math.round(n))).padStart(8, '0');
@@ -62,7 +63,7 @@ register('versus', {
   build() {
     app.pseudo();
     const name = h('input', { type: 'text', class: 'pseudo-in', maxlength: 16, value: S.pseudo, autocomplete: 'off', spellcheck: 'false' });
-    name.addEventListener('change', () => { const v = name.value.replace(/[^\p{L}\p{N} _\-.]/gu, '').trim().slice(0, 16); S.pseudo = v || S.pseudo; name.value = S.pseudo; saveSoon(); });
+    name.addEventListener('change', () => { const v = name.value.replace(/[^\p{L}\p{N} _\-.]/gu, '').trim().slice(0, 16); S.pseudo = v || S.pseudo; name.value = S.pseudo; saveSoon(); bonjour(true); });
     const D = S.duel || { w: 0, l: 0 };
     // --- Duel fantôme ---
     const duelArt = h('div', { class: 'mode-art' }); widget(duelArt, vsArt('#38f2ff', '#ff4fd8', S.ship || 'etincelle', 'faucheuse'));

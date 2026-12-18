@@ -13,6 +13,8 @@ import { grant } from '../economy/economy.js';
 import { setStatsProvider, statsLog, logEvent } from '../stats.js';
 import { adressePublique } from '../platform.js';
 
+// nom de pilote jamais choisi par le joueur (« Pilote123 » tiré au hasard)
+export const nomParDefaut = () => !S.pseudo || /^Pilote\d{3}$/.test(S.pseudo);
 export const enLigne = () => !!(CONFIG.online && CONFIG.online.url && CONFIG.online.cle);
 
 function uuid() {

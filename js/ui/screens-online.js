@@ -10,7 +10,7 @@ import { app } from '../app.js';
 import { CONFIG } from '../config.js';
 import { partager, copier } from '../platform.js';
 import { activeEvent } from '../economy/evenements.js';
-import { enLigne, meilleurs, monRang, bonjour, moi, lienParrainage, utiliserCode } from '../net/online.js';
+import { enLigne, meilleurs, monRang, bonjour, moi, lienParrainage, utiliserCode, nomParDefaut } from '../net/online.js';
 
 const topbar = (title) => h('div', { class: 'topbar' }, iconBtn(SVG.back, back, 'Retour'), h('div', { class: 'title' }, title), h('div', { class: 'spacer' }));
 
@@ -47,7 +47,8 @@ register('leaderboard', {
     const tabs = h('div', { class: 'seg lb-tabs' }, ...list.map((b) => h('button', { class: b.id === tab ? 'on' : '', onclick: () => { sfx.ui(); tab = b.id; refresh(); } }, b.name)));
     // nom de pilote
     const name = h('input', { type: 'text', class: 'pseudo-in', maxlength: 16, value: S.pseudo || app.pseudo(), autocomplete: 'off', spellcheck: 'false' });
-    name.addEventListener('change', () => { const v = name.value.replace(/[^\p{L}\p{N} _\-.]/gu, '').trim().slice(0, 16); S.pseudo = v || S.pseudo; name.value = S.pseudo; saveSoon(); bonjour(true); cache.clear(); toast('Nom de pilote', 'Ton nom sera mis à jour dans le classement.', SVG.star, '#38f2ff'); });
+    name.addEventListener('change', () => { const v = name.value.replace(/[^\p{L}\p{N} _\-.]/gu, '').trim().slice(0, 16); S.pseudo = v || S.pseudo; name.value = S.pseudo; saveSoon(); bonjour(true); cache.clear(); toast('Nom de pilote', 'Ton nom sera mis à jour dans le classement.', SVG.star, '#38f2ff'); refresh(); });
+    const todo = nomParDefaut();
     const body = h('div', { class: 'lb-list' });
     if (!enLigne()) {
       body.append(h('div', { class: 'panel center small' }, h('b', null, 'Classement en ligne bientôt disponible'), h('p', { class: 'muted' }, 'En attendant, voici ton record :'), h('div', { class: 'lb-row me' }, h('b', null, '–'), h('span', null, S.pseudo || 'Toi'), h('em', null, B.unit(B.mine())))));
@@ -61,10 +62,12 @@ register('leaderboard', {
         for (const r of c.rows) body.append(h('div', { class: 'lb-row' + (r.moi ? ' me' : '') + (r.rang <= 3 ? ' top' : '') }, h('b', null, r.rang <= 3 ? ['🥇', '🥈', '🥉'][r.rang - 1] : r.rang), h('span', null, r.pseudo + (r.moi ? ' (toi)' : '')), h('em', null, B.unit(r.score))));
         if (c.me && !c.rows.some((r) => r.moi)) body.append(h('div', { class: 'lb-gap' }, '···'), h('div', { class: 'lb-row me' }, h('b', null, c.me.rang), h('span', null, (S.pseudo || 'Toi') + ' (toi)'), h('em', null, B.unit(c.me.score))));
         if (c.me) body.append(h('p', { class: 'muted small center' }, `Tu es ${c.me.rang}${c.me.rang === 1 ? 'er' : 'e'} sur ${c.me.total} pilote${c.me.total > 1 ? 's' : ''}.`));
+        else body.append(h('p', { class: 'muted small center' }, tab === 'progression' ? 'Tu entreras dans ce classement dès ton premier niveau gagné.' : 'Tu entreras dans ce classement dès ton premier score.'));
       }
     }
     return h('div', null, topbar('Classement'), h('div', { class: 'scroll' },
-      h('div', { class: 'pseudo-row' }, h('span', null, 'Ton nom de pilote'), name),
+      h('div', { class: 'pseudo-row' + (todo ? ' todo' : '') }, h('span', null, 'Ton nom de pilote'), name),
+      todo ? h('p', { class: 'pseudo-tip' }, '✏️ Touche le nom pour choisir le tien : c’est lui qui s’affiche dans le classement.') : null,
       tabs, body,
       h('div', { class: 'row', style: 'gap:8px;margin:12px 0 16px' }, btn('🤝 Parrainage', 'gold small', () => parrainageModal()), h('div', { class: 'spacer' }),
         enLigne() ? btn('Actualiser', 'ghost small', () => { cache.delete(tab); refresh(); }) : null)));

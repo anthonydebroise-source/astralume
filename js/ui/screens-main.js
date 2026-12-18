@@ -19,7 +19,7 @@ import { rdvTriesLeft, rdvState, rdvCountdown, rdvDayName, RDV_TIERS, rdvHoursLe
 import { CONFIG, NATIVE } from '../config.js';
 import { copier } from '../platform.js';
 import { logEvent, EVENTS } from '../stats.js';
-import { nouveauxFilleuls } from '../net/online.js';
+import { nouveauxFilleuls, nomParDefaut } from '../net/online.js';
 import { TICKER } from '../game/radio.js';
 import { SHIP_FX } from '../game/ships.js';
 import { ctx, setT, baseT, view } from '../engine/renderer.js';
@@ -121,7 +121,7 @@ register('hub', {
     const pilot = h('div', { class: 'pilot' }, h('div', { class: 'lvl' }, h('b', null, S.pilot.lvl), h('small', null, 'PILOTE')),
       h('div', { style: 'width:70px' }, h('div', { class: 'bar' }, h('i', { style: `width:${Math.round(xpk * 100)}%` }))));
     const top = h('div', { class: 'topbar' }, pilot, curBar(['coins', 'crystals', 'gems']), iconBtn(SVG.gear, () => go('settings'), 'Réglages'));
-    const badge = (n) => (n > 0 ? h('div', { class: 'badge' }, n > 9 ? '9+' : n) : null);
+    const badge = (n) => (n === '!' || n > 0 ? h('div', { class: 'badge' }, n > 9 ? '9+' : n) : null);
     // --- barre de saison ---
     const se = seasonInfo();
     const nu = nextUnlock();
@@ -175,7 +175,8 @@ register('hub', {
     const nav = (ic, label, col, fn, n, main, fid) => { const lk = fid && !unlocked(fid); return h('button', { class: 'navb' + (main ? ' main' : '') + (lk ? ' locked' : ''), style: `--c:${col}`, onclick: () => { if (lk) return lockTap(fid); sfx.ui(); fn(); } },
       h('span', { class: 'ni', html: lk ? SVG.lock : SVG[ic] }), h('small', null, lk ? 'Niv. ' + unlockOf(fid).L : label), lk ? null : badge(n)); };
     const navbar = h('div', { class: 'navbar' },
-      nav('chest', 'Trésors', '#ffd23f', () => go('chests'), (S.freeChests || []).length + (unlocked('wheel') && wc === null ? 1 : 0), false, 'chests'),
+      // Classement à la place de « Trésors » (doublon du bouton Coffres) ; « ! » tant que le joueur n'a pas choisi son nom de pilote
+      nav('podium', 'Classement', '#ffd23f', () => go('leaderboard'), nomParDefaut() ? '!' : 0, false),
       nav('target', 'Missions', '#47ffa3', () => go('missions'), missionsBadge() + achBadge(), false, 'missions'),
       nav('ship', 'Hangar', '#ff4fd8', () => go('hangar'), 0, true),
       nav('bolt', 'Duel', '#38f2ff', () => go('versus'), 0, false, 'duel'),
