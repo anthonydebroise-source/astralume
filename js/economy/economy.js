@@ -210,12 +210,14 @@ export function powerRating(shipId = S.ship) {
 }
 // Puissance réelle en partie : le meilleur vaisseau possédé (il finit par arriver en capsule), drones équipés compris
 export function fleetPower() { let m = 0; for (const s of SHIPS) if (ownsShip(s.id)) m = Math.max(m, powerRating(s.id)); return m; }
-// Après le secteur 30, un pilote très au-dessus de la puissance d'un joueur régulier voit les aliens se renforcer un peu
-// (racine carrée, plafonnée ×2) : ses améliorations comptent toujours, mais les combats ne se règlent plus en 5 secondes
+// Un pilote très au-dessus de la puissance d'un joueur régulier voit les aliens se renforcer un peu (racine carrée,
+// plafonnée ×2) : ses améliorations comptent toujours, mais les combats ne se règlent plus en 5 secondes.
+// Dès le secteur 4 (avant : après le 30) : un vaisseau gonflé tôt ne doit pas rendre les premiers mondes sans enjeu.
 export function overpowerMul(L, diff) {
-  if (L <= 30) return 1;
+  if (L <= 3) return 1;
+  const seuil = L > 30 ? 1.4 : 1.25;
   const r = fleetPower() / (expectedPower(L - 1) * [1, 1.45, 2.1][diff || 0]);
-  return r > 1.4 ? Math.min(2, Math.sqrt(r / 1.4)) : 1;
+  return r > seuil ? Math.min(2, Math.sqrt(r / seuil)) : 1;
 }
 export function recommendedPower(L, diff) {
   // 85 % de la puissance d'un pilote régulier : en dessous, le niveau devient vraiment dur

@@ -75,8 +75,9 @@ app.startLevel = (L, diff, boosts = {}) => {
   if (over > 1) { def.D.hp *= over; def.D.bossHp *= over; }
   logEvent(EVENTS.LEVEL_START, { niveau: L, difficulte: diff, puissance: fleetPower(), renfort: Math.round(over * 100) / 100 });
   // On décolle toujours avec Étincelle et sans drone : les autres arrivent en capsules
-  const g = new Game(def, { ship: 'etincelle', drones: [], boosts, pilotHint: L <= 3 && !kvGet('astuce.pilotage', false) });
+  const g = new Game(def, { ship: 'etincelle', drones: [], boosts, pilotHint: L <= 3 && !kvGet('astuce.pilotage', false), coach: L <= 4 && !kvGet('astuce.esquive', false) });
   g.onPilotLearned = () => kvSet('astuce.pilotage', true);
+  g.onCoach = () => kvSet('astuce.esquive', true);
   g.onEnd = (res) => endLevel(res);
   g.onDeath = (game) => continueMenu(game);
   g.onPause = () => pauseMenu(g);

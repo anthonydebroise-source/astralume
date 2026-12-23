@@ -269,7 +269,8 @@ export class Game {
     clearParticles();
     this.capGot = new Set(); this.capHold = null;
     this.capPlan = o.noCapsules ? [] : this.makeCapPlan();
-    this.pilotHint = o.pilotHint ? makePilotHint() : null; // tout premiers niveaux : « glisse ton doigt »
+    this.pilotHint = o.pilotHint ? makePilotHint() : null;
+    this.coach = !!o.coach; // premier coup reçu dans les tout premiers niveaux : conseil d'esquive (une seule fois) // tout premiers niveaux : « glisse ton doigt »
     if (def.perks && def.mode === 'endless') this.later(3.4, () => this.offerPerks('AMÉLIORATION DE DÉPART'));
     this.waveN = 0; this.rushKills = 0;
     if (def.mode === 'rush') { this.rushQ = def.rush.slice(); this.rushN = 0; this.rushWait = false; for (const b of this.rushQ) prebakeBoss(this, b.arch, false); }
@@ -327,7 +328,7 @@ export class Game {
       id: ++this.idc, type, T, x, y, vx: 0, vy: 0, r: T.r, hpMul: this.D.hp,
       hp: T.hp * this.D.hp, max: 0, t: 0, face: 0, scale: 1, flash: 0, alpha: 1, dead: false, gone: false,
       ground: !!T.ground, data: o.data ? { ...o.data } : {}, seed: Math.random() * 10, primary: !!o.primary,
-      elite: !!o.elite, fcd: T.rate * rand(0.4, 1), lootMul: 1, stun: 0, entered: false, hidden: false,
+      elite: !!o.elite, fcd: T.rate * rand(0.4, 1) * (this.D.fcd0 || 1), lootMul: 1, stun: 0, entered: false, hidden: false,
       c1: tint === 1 ? P.enemy2 : tint === 2 ? mixHex(P.enemy, P.accent, 0.45) : P.enemy,
       c2: tint === 1 ? P.enemy : P.enemy2, cg: tint === 1 ? lighten(P.enemy2, 0.25) : P.eglow,
       path: path ? { ...path } : { k: 'dive', spd: 80, amp: 0, f: 0, ph: 0 },
@@ -1059,6 +1060,7 @@ export class Game {
     if (this.ignoreTouch && input.down) { const d = input.down; input.down = false; this.updateWorld(dt); input.down = d; }
     else this.updateWorld(dt);
     if (this.pilotHint) updatePilotHint(this, rawDt);
+    if (this.coach && this.stats.hullHits > 0) { this.coach = false; this.msg('ESQUIVE LES TIRS ET LES LIGNES ROUGES !', '#ffd23f', 13, 2.8); if (this.onCoach) this.onCoach(); }
   }
   updateWorld(dt) {
     this.bg.swayX = (this.player.x - view.w / 2) * 0.55; // parallaxe quand le vaisseau se déplace
@@ -1155,7 +1157,7 @@ export class Game {
       if (e.aff) this.eliteTick(e, dt);
       const out = updatePath(e, dt, this) || e.gone;
       if (out) { e.dead = true; e.escaped = true; if (e.elite && e.primary && !e.ground) this.msg('L’élite s’est enfuie…', '#ffd23f', 14, 1.2); continue; }
-      if (T.fire && !this.def.noFire && e.entered && !e.hidden && !e.path.calm && e.y > top + 12 && e.y < view.h * 0.72 && p.alive && this.state === 'play') {
+      if (T.fire && !this.def.noFire && this.t > (this.D.calm0 || 0) && e.entered && !e.hidden && !e.path.calm && e.y > top + 12 && e.y < view.h * 0.72 && p.alive && this.state === 'play') {
         e.fcd -= dt * this.D.fire * (e.elite ? 1.4 : 1) * (e.fm || 1);
         if (e.fcd <= 0 && (this.onHalf || e.fcd < -0.8)) {
           if (dist2(e.x, e.y, p.x, p.y) > 80 * 80) T.fire(e, this);
@@ -1487,6 +1489,8 @@ export class Game {
     }
     ctx.globalAlpha = 1;
     for (const e of this.enemies) {
+      // Dardeur qui vise : ligne pointillée rouge vers sa cible, pour apprendre à s'écarter avant qu'il fonce
+      if (e.type === 'dardeur' && !e.dead && e.data.st === 'aim') { const a = (e.face || 0) + Math.PI / 2, k = Math.min(1, e.data.at / 0.6), ca = Math.cos(a), sa = Math.sin(a); ctx.strokeStyle = rgba('#ff4f6e', 0.3 + 0.5 * k); ctx.lineWidth = 2 + 2 * k; ctx.setLineDash([10, 8]); ctx.beginPath(); ctx.moveTo(e.x + ca * 18, e.y + sa * 18); ctx.lineTo(e.x + ca * 900, e.y + sa * 900); ctx.stroke(); ctx.setLineDash([]); }
       if (e.type === 'obus' && !e.dead) { const p = 0.5 + 0.5 * Math.sin(this.t * 14); ctx.strokeStyle = rgba(this.pal.bullet, 0.5 + 0.4 * p); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(e.data.tx, e.data.ty, 14 + p * 4, 0, TAU); ctx.moveTo(e.data.tx - 20, e.data.ty); ctx.lineTo(e.data.tx + 20, e.data.ty); ctx.moveTo(e.data.tx, e.data.ty - 20); ctx.lineTo(e.data.tx, e.data.ty + 20); ctx.stroke(); }
     }
     for (const e of this.enemies) {

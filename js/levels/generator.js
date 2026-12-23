@@ -108,17 +108,22 @@ export function buildLevel(L, diff) {
   const W = info.world;
   // au-delà du secteur 30 (pilotes aguerris) : aliens un peu plus solides, tirs plus nourris et plus rapides, vagues plus fournies
   const vet = Math.max(0, prog - 29);
+  // tout début de campagne (retours des testeurs : « rien à faire, même pas besoin de bouger ») : les aliens tirent dès le
+  // secteur 1-1 (tirs lents et lisibles) et encaissent un peu plus, le temps de devoir se placer sous eux ; l'écart s'efface vers le secteur 16
+  const early = Math.max(0, 15 - prog) / 15;
   const def = {
     ...info, diff, pal: W.pal, seed: hash32(L, 7),
     D: {
       // résistance : suit la puissance d'un pilote qui s'améliore régulièrement (voir curve.js)
-      hp: hpCurve(prog) * P.hp * (info.trait === 'blindes' ? 1.35 : 1) * (info.trait === 'essaim' ? 0.7 : 1) * (1 + Math.min(0.3, vet * 0.004)),
+      hp: hpCurve(prog) * P.hp * (info.trait === 'blindes' ? 1.35 : 1) * (info.trait === 'essaim' ? 0.7 : 1) * (1 + Math.min(0.3, vet * 0.004)) * (1 + 0.25 * early),
       // colosses : montée plus douce, sinon les combats durent trop longtemps
       bossHp: Math.pow(hpCurve(prog), 0.8) * P.hp * (info.trait === 'blindes' ? 1.2 : 1) * (1 + Math.min(0.5, vet * 0.007)),
-      fire: P.fire * (0.45 + 0.55 * Math.min(1, prog / 45)) * (L <= 2 ? 0.4 : 1) * (1 + Math.min(0.6, vet * 0.006)),
-      bspd: P.bspd * (1 + Math.min(0.3, prog * 0.0012)) * (1 + Math.min(0.12, vet * 0.0015)),
+      fire: P.fire * Math.max(0.45 + 0.55 * Math.min(1, prog / 45), Math.min(0.66, 0.42 + 0.03 * prog)) * (1 + Math.min(0.6, vet * 0.006)),
+      bspd: P.bspd * (1 + Math.min(0.3, prog * 0.0012)) * (1 - 0.08 * early) * (1 + Math.min(0.12, vet * 0.0015)),
       dens: P.dens * (info.trait === 'essaim' ? 1.45 : 1) * (1 + Math.min(0.25, vet * 0.003)),
       loot: P.loot * (0.6 + 0.018 * prog) * (info.trait === 'blindes' ? 1.25 : 1) * (info.trait === 'tresor' ? 1.5 : 1) * (info.trait === 'nuit' ? 1.3 : 1),
+      fcd0: 1 - 0.65 * early, // premier tir plus tôt au tout début : les aliens ont le temps de tirer avant d'être abattus
+      calm0: L === 1 ? 8 : L === 2 ? 4 : 0, // aucun tir pendant les toutes premières secondes : le temps d'apprendre à piloter
       prog,
     },
     timeline: [],
