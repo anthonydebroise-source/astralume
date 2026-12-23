@@ -480,6 +480,28 @@ function holo(c, SI, D, im, t, sk) {
   c.globalCompositeOperation = 'lighter'; c.globalAlpha = a0 * 0.22; c.drawImage(holoCv, D.x, D.y, D.w, D.h);
   c.globalAlpha = a0; c.globalCompositeOperation = 'source-over';
 }
+// éclats de lumière qui s'allument sur les reflets (or, chrome, cristal, laque…) ou étoiles qui scintillent (galaxie)
+function glints(c, pts, sk, t) {
+  const gal = sk.finish === 'galaxie', col = sk.finish === 'or' ? '#fff2b0' : sk.finish === 'glace' ? '#e0fbff' : '#ffffff';
+  const a0 = c.globalAlpha;
+  c.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < pts.length; i++) {
+    const x = pts[i][0], y = pts[i][1];
+    if (gal) {
+      const a = 0.5 + 0.5 * Math.sin(t * (1.6 + (i % 5) * 0.45) + i * 2.1);
+      c.globalAlpha = a0 * a * a; c.fillStyle = i % 3 ? '#ffffff' : sk.accent;
+      c.beginPath(); c.arc(x, y, 0.45 + (i % 4) * 0.13, 0, TAU); c.fill();
+      continue;
+    }
+    const ph = (t * 0.55 + i * 0.618) % 1.6;
+    if (ph > 0.35) continue;
+    const k = Math.sin((ph / 0.35) * Math.PI), L = 1.2 + 3.4 * k;
+    c.globalAlpha = a0 * k; c.strokeStyle = col; c.lineWidth = 0.45;
+    c.beginPath(); c.moveTo(x - L, y); c.lineTo(x + L, y); c.moveTo(x, y - L * 0.8); c.lineTo(x, y + L * 0.8); c.stroke();
+    c.fillStyle = col; c.beginPath(); c.arc(x, y, 0.45 + 0.5 * k, 0, TAU); c.fill();
+  }
+  c.globalAlpha = a0; c.globalCompositeOperation = 'source-over';
+}
 export function drawHypercar(c, id, t, bank = 0, o) {
   const look = shipLook(id, o);
   const S = specFor(id, look.skin);
@@ -495,6 +517,8 @@ export function drawHypercar(c, id, t, bank = 0, o) {
     // flammes : couleur de la traîne ou de l'accent de la peinture (une peinture sombre ne donne pas des flammes noires)
     engines(c, { ...S, engines: D.engines || S.engines, paint: sk ? sk.tail || sk.accent || sk.paint : D.flame || S.paint }, t);
     c.drawImage(im, D.x, D.y, D.w, D.h);
+    // caméléon : la seconde version (couleurs inversées nez/queue) ondule avec le temps et l'inclinaison
+    if (R && R.alt) { const a0 = c.globalAlpha; c.globalAlpha = a0 * (0.5 + 0.5 * Math.sin(t * 0.9 + bank * 2.4)); c.drawImage(R.alt, D.x, D.y, D.w, D.h); c.globalAlpha = a0; }
     if (gl && (gl.complete === undefined || (gl.complete && gl.naturalWidth))) {
       c.globalCompositeOperation = 'lighter';
       const a0 = c.globalAlpha, fast = look.skin >= 2 ? 0.18 * Math.sin(t * 9) : 0; // « Surchauffe » et au-dessus : néons qui battent
@@ -502,9 +526,12 @@ export function drawHypercar(c, id, t, bank = 0, o) {
       c.drawImage(gl, D.x, D.y, D.w, D.h); c.globalAlpha = a0;
       c.globalCompositeOperation = 'source-over';
     }
-    if (look.skin === 3 || (sk && sk.exclusive)) holo(c, SI, D, im, t, sk); // peinture de prestige : reflet holographique animé
+    // magma : les veines de lave battent comme un cœur
+    if (R && R.emi) { const a0 = c.globalAlpha; c.globalCompositeOperation = 'lighter'; c.globalAlpha = a0 * Math.max(0, 0.4 + 0.35 * Math.sin(t * 2.6) + 0.15 * Math.sin(t * 7.3)); c.drawImage(R.emi, D.x, D.y, D.w, D.h); c.globalAlpha = a0; c.globalCompositeOperation = 'source-over'; }
+    if ((look.skin === 3 && (!sk || sk.finish !== 'galaxie')) || (sk && sk.exclusive)) holo(c, SI, D, im, t, sk); // peinture de prestige : reflet holographique animé
     const mk = shipMask(SI);
     sheen(c, { cv: mk, mask: mk, fx: -D.x, fy: -D.y, fw: D.w, fh: D.h }, t, bank);
+    if (R && R.pts && R.pts.length) glints(c, R.pts, sk, t);
     return;
   }
   const sb = sculptShip(id, S, px, look.tier);

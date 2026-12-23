@@ -1,5 +1,5 @@
 // Service worker : met tout le jeu en cache pour jouer hors ligne
-const VERSION = 'astralfury-202612181123';
+const VERSION = 'astralfury-202612231331';
 const ASSETS = [
   "./",
   "assets/aliens/asteroide-glow.png",
@@ -213,6 +213,7 @@ const ASSETS = [
   "js/game/enemies.js",
   "js/game/enemies2.js",
   "js/game/events.js",
+  "js/game/eventskills.js",
   "js/game/festive.js",
   "js/game/fx.js",
   "js/game/game.js",

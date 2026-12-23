@@ -5,13 +5,16 @@
 //
 // Ajouter un événement plus tard : copier le bloc de Noël ci-dessous, changer l'id, les dates,
 // le jeton, les paliers et la récompense exclusive (une nouvelle peinture dans js/game/skins.js
-// avec « exclusive: '<id de l'événement>' »).
+// avec « exclusive: '<id de l'événement>' » et « skill: '<compétence>' »).
+// Chaque récompense exclusive DOIT apporter une compétence de jeu unique (js/game/eventskills.js) :
+// un vrai plus en partie, introuvable ailleurs, pas seulement un visuel.
 import { S, saveSoon } from './save.js';
 import { CONFIG } from '../config.js';
 import { grant, grantSkin, skinOwned, pay, canPay } from './economy.js';
 import { dayNumber } from '../engine/math.js';
 import { logEvent } from '../stats.js';
 import { shipSkins } from '../game/skins.js';
+import { EVENT_SKILLS } from '../game/eventskills.js';
 
 export const SEASON_EVENTS = [
   {
@@ -135,7 +138,7 @@ export function claimTier(A, i) {
 
 // ---------- Collection (récompenses exclusives, passées et présentes) ----------
 export function exclusiveInfo(x) {
-  if (x.kind === 'skin') { const sk = shipSkins(x.ship)[x.idx] || {}; return { name: sk.name || 'Peinture', paint: sk.paint, accent: sk.accent, ship: x.ship, idx: x.idx, what: 'Peinture de vaisseau' }; }
+  if (x.kind === 'skin') { const sk = shipSkins(x.ship)[x.idx] || {}; return { name: sk.name || 'Peinture', paint: sk.paint, accent: sk.accent, ship: x.ship, idx: x.idx, what: 'Peinture de vaisseau', skill: sk.skill ? EVENT_SKILLS[sk.skill] : null }; }
   return { name: x.name || 'Récompense', what: '' };
 }
 export function exclusiveOwned(x) { return x.kind === 'skin' ? skinOwned(x.ship, x.idx) : false; }

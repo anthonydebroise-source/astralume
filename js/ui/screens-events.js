@@ -30,10 +30,15 @@ function chips(r) {
   for (const k of ['coins', 'crystals', 'gems', 'parts']) if (r[k]) out.append(h('span', null, curIcon(k, 'ic'), fmt(r[k])));
   if (r.chest) for (const c of [].concat(r.chest)) out.append(h('span', null, h('img', { class: 'ic', src: iconURL('chest_' + c, 48), alt: '' }), CHEST_NAME[c] || 'Coffre'));
   if (r.boost) out.append(h('span', null, h('img', { class: 'ic', src: iconURL('boost_nova', 48), alt: '' }), Object.keys(r.boost).map((k) => `${BOOSTS[k] ? BOOSTS[k].name : k} ×${r.boost[k]}`).join(' · ')));
-  if (r.skin) { const sk = exclusiveInfo({ kind: 'skin', ship: r.skin[0], idx: r.skin[1] }); out.append(h('span', { class: 'excl' }, '🎨 Peinture « ' + sk.name + ' »')); }
+  if (r.skin) { const sk = exclusiveInfo({ kind: 'skin', ship: r.skin[0], idx: r.skin[1] }); out.append(h('span', { class: 'excl' }, '🎨 Peinture « ' + sk.name + ' »' + (sk.skill ? ' + ' + sk.skill.icon + ' ' + sk.skill.name : ''))); }
   return out;
 }
 
+// Compétence exclusive d'une récompense d'événement (encadré)
+export function skillBox(S, extra) {
+  if (!S) return null;
+  return h('div', { class: 'skill-box', style: `--c:${S.col}` }, h('b', null, `${S.icon} COMPÉTENCE EXCLUSIVE · ${S.name}`), h('span', null, S.desc), extra ? h('small', null, extra) : null);
+}
 // Vaisseau dans sa peinture exclusive (vitrine) : petit canevas à part, pour rester visible
 // même dans un panneau ou une fenêtre (qui cachent le décor du fond)
 function shipShowcase(ship, idx, col, scale = 1.9) {
@@ -148,7 +153,7 @@ register('event', {
             const sk = exclusiveInfo({ kind: 'skin', ship: res.skin[0], idx: res.skin[1] });
             let m;
             m = modal([h('h2', { class: 'gold-t' }, 'Peinture exclusive !'), h('p', { class: 'center' }, `« ${sk.name} » pour ${SHIP_BY_ID[res.skin[0]].name}. Elle n’existe que pendant ${E.name} !`),
-              shipShowcase(res.skin[0], res.skin[1], E.col),
+              shipShowcase(res.skin[0], res.skin[1], E.col), skillBox(sk.skill, 'Équipe-la sur ton ' + SHIP_BY_ID[res.skin[0]].name + ' : la compétence s’active dans tous tes niveaux.'),
               h('div', { class: 'row', style: 'gap:8px;margin-top:10px' }, btn('Plus tard', 'ghost', () => { m.close(); refresh(); }), h('div', { class: 'spacer' }), btn('Équiper', 'gold', () => { setSkin(res.skin[0], res.skin[1]); sfx.upgrade(); m.close(); refresh(); }))], { dismiss: false });
           } else { rewardPopup(`Palier ${i + 1} : ${T.need} ${tk.name}`, res.bundle, () => refresh()); flyRewards(ev.target, res.bundle); }
         }) : h('em', null, `${Math.min(st.tok, T.need)}/${T.need}`));
@@ -166,7 +171,7 @@ register('event', {
       xi ? h('div', { class: 'ev-excl', style: `--c:${E.col}` },
         shipShowcase(X.ship, X.idx, E.col),
         h('div', { class: 'ev-excl-t' }, h('small', null, 'RÉCOMPENSE EXCLUSIVE'), h('b', null, `Peinture « ${xi.name} »`),
-          h('span', null, `Pour ${SHIP_BY_ID[X.ship].name}, avec reflet holographique. Introuvable ailleurs : elle ne se gagne que pendant ${E.name}.`),
+          h('span', null, `Pour ${SHIP_BY_ID[X.ship].name}. Introuvable ailleurs : elle ne se gagne que pendant ${E.name}.`), skillBox(xi.skill),
           owned ? h('em', { class: 'ok' }, '✓ Obtenue') : h('em', null, `Palier ${E.tiers.findIndex((T) => T.r.skin) + 1} · ${E.tiers.find((T) => T.r.skin).need} ${tk.icon}`))) : null,
       h('div', { class: 'subtitle' }, `Paliers · ${fmt(Math.min(st.tok, maxNeed))} / ${maxNeed} ${tk.icon}`),
       track,
@@ -197,7 +202,7 @@ register('collection', {
         list.append(h('div', { class: 'col-card' + (owned ? ' owned' : status === 'fini' ? ' missed' : ''), style: `--c:${E.col}` },
           shipShowcase(X.ship, X.idx, E.col),
           h('div', { class: 'col-t' }, h('small', null, `${E.icon} ${E.name.toUpperCase()} · ${E.year}`), h('b', null, `${xi.what} « ${xi.name} »`),
-            h('span', null, `${SHIP_BY_ID[X.ship].name} · ${eventDates(E)}`), tag, action)));
+            h('span', null, `${SHIP_BY_ID[X.ship].name} · ${eventDates(E)}`), xi.skill ? h('span', { class: 'skill-mini' }, `${xi.skill.icon} ${xi.skill.name} : ${xi.skill.short}`) : null, tag, action)));
       }
     }
     return h('div', null, topbar('Collection'), h('div', { class: 'scroll' },

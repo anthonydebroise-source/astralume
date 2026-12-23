@@ -14,6 +14,7 @@ import { Boss, prebakeBoss } from './boss.js';
 import { Background } from './background.js';
 import { Events } from './events.js';
 import { festiveInit, festiveTick, drawSnow, drawFrost } from './festive.js';
+import { skillsInit, skillsTick, skillsDraw, drawFrozen } from './eventskills.js';
 import { Constellation } from './combo.js';
 import { Hud } from './hud.js';
 import { makePilotHint, updatePilotHint, drawPilotHint } from './pilothint.js';
@@ -253,6 +254,7 @@ export class Game {
     this.bg = new Background(def);
     this.events = new Events(this);
     festiveInit(this); // événement de saison : neige et aliens cadeaux
+    skillsInit(this); // compétences exclusives d'événement (peinture de Noël…)
     this.combo = new Constellation(this);
     this.hud = new Hud(this);
     this.tl = def.timeline; this.ti = 0; this.dirT = 0; this.spawnQ = [];
@@ -1070,6 +1072,7 @@ export class Game {
     this.updateCapsules(dt);
     this.events.update(dt);
     festiveTick(this, dt);
+    skillsTick(this, dt);
     this.buildTargets();
     this.beamsDraw.length = 0;
     this.player.update(dt);
@@ -1348,6 +1351,7 @@ export class Game {
     if (this.vs) this.vs.draw(this);
     for (const d of this.drones) d.draw();
     this.player.draw();
+    skillsDraw(this);
     if (this.perks) drawPerks(this);
     drawParticles(false);
     ctx.globalCompositeOperation = 'lighter';
@@ -1490,6 +1494,7 @@ export class Game {
     ctx.globalAlpha = 1;
     for (const e of this.enemies) {
       // Dardeur qui vise : ligne pointillée rouge vers sa cible, pour apprendre à s'écarter avant qu'il fonce
+      if (e.frozenT > this.t && !e.dead) drawFrozen(e, this);
       if (e.type === 'dardeur' && !e.dead && e.data.st === 'aim') { const a = (e.face || 0) + Math.PI / 2, k = Math.min(1, e.data.at / 0.6), ca = Math.cos(a), sa = Math.sin(a); ctx.strokeStyle = rgba('#ff4f6e', 0.3 + 0.5 * k); ctx.lineWidth = 2 + 2 * k; ctx.setLineDash([10, 8]); ctx.beginPath(); ctx.moveTo(e.x + ca * 18, e.y + sa * 18); ctx.lineTo(e.x + ca * 900, e.y + sa * 900); ctx.stroke(); ctx.setLineDash([]); }
       if (e.type === 'obus' && !e.dead) { const p = 0.5 + 0.5 * Math.sin(this.t * 14); ctx.strokeStyle = rgba(this.pal.bullet, 0.5 + 0.4 * p); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(e.data.tx, e.data.ty, 14 + p * 4, 0, TAU); ctx.moveTo(e.data.tx - 20, e.data.ty); ctx.lineTo(e.data.tx + 20, e.data.ty); ctx.moveTo(e.data.tx, e.data.ty - 20); ctx.lineTo(e.data.tx, e.data.ty + 20); ctx.stroke(); }
     }

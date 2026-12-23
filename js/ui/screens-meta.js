@@ -24,7 +24,9 @@ import { fx } from '../engine/particles.js';
 import { iconURL, ICONS, drawShard } from '../game/art.js';
 import { drawHypercar } from '../game/hypercar.js';
 import { hasEvoImage, EVO_IMG_TIER } from '../game/shipimages.js';
-import { shipSkins } from '../game/skins.js';
+import { shipSkins, FINISH_NAME } from '../game/skins.js';
+import { EVENT_SKILLS } from '../game/eventskills.js';
+import { skillBox } from './screens-events.js';
 import { parrainageModal } from './screens-online.js';
 import { enLigne } from '../net/online.js';
 import { EVENT_BY_ID, eventStatus, eventDates, activeEvent, setPreview } from '../economy/evenements.js';
@@ -91,15 +93,18 @@ function skinPanel(sh) {
   const grid = h('div', { class: 'skins' });
   list.forEach((sk, i) => {
     const owned = E.skinOwned(sh.id, i), cur = (st.skin || 0) === i, prev = previewSkin === i && previewShip === sh.id;
-    const col = sk.paint || sh.color, col2 = sk.accent || sh.color2;
+    const col = sk.paint || sh.color, col2 = (sk.ramp2 && sk.ramp2[2]) || (sk.bandes && sk.bandes[2]) || sk.accent || sh.color2;
     grid.append(h('button', { class: 'skin' + (cur ? ' cur' : '') + (prev ? ' prev' : '') + (owned ? '' : ' locked'), style: `--a:${col};--b:${col2}`, onclick: () => {
       sfx.ui();
       if (owned) { E.setSkin(sh.id, i); previewSkin = null; refresh(); }
       else { previewSkin = i; previewShip = sh.id; refresh(); }
-    } }, h('span', { class: 'sw' }), h('div', { class: 'sk-t' }, h('b', null, sk.name), h('small', null, sk.perk || E.SKIN_PERKS[i])),
+    } }, h('span', { class: 'sw' }), h('div', { class: 'sk-t' }, h('b', null, sk.name), sk.finish && FINISH_NAME[sk.finish] !== sk.name ? h('i', { class: 'sk-f' }, FINISH_NAME[sk.finish]) : null, h('small', null, sk.perk || E.SKIN_PERKS[i])),
       cur ? h('em', { class: 'on' }, 'ÉQUIPÉE') : owned ? h('em', null, 'Équiper') : sk.event && EVENT_BY_ID[sk.event] ? h('em', null, EVENT_BY_ID[sk.event].icon + ' Événement') : sk.exclusive ? h('em', null, '🎁 Pack') : h('em', null, h('img', { src: iconURL('gems', 32), alt: '' }), String(E.SKIN_COST[i].gems))));
   });
   const p = h('div', { class: 'hs-pane' }, grid);
+  // compétence exclusive de la peinture regardée (ou équipée)
+  const look = list[previewSkin !== null && previewShip === sh.id ? previewSkin : st.skin || 0];
+  if (look && look.skill && EVENT_SKILLS[look.skill]) p.append(skillBox(EVENT_SKILLS[look.skill]));
   const evSk = previewSkin !== null && previewShip === sh.id && list[previewSkin] && list[previewSkin].event ? EVENT_BY_ID[list[previewSkin].event] : null;
   if (evSk && !E.skinOwned(sh.id, previewSkin)) {
     // peinture d'événement : seulement pendant l'événement (jamais dans le Hangar)
@@ -111,7 +116,7 @@ function skinPanel(sh) {
   } else if (previewSkin !== null && previewShip === sh.id && !E.skinOwned(sh.id, previewSkin)) {
     const c = E.SKIN_COST[previewSkin];
     p.append(buyBtn(c, 'Acheter « ' + list[previewSkin].name + ' »', () => { if (E.buySkin(sh.id, previewSkin)) { previewSkin = null; flash(sh.color, 0.4); sfx.upgrade(); refresh(); } }, 'gold wide'));
-  } else p.append(h('div', { class: 'muted small center', style: 'margin-top:6px' }, 'Chaque peinture change la couleur et donne un bonus à ce vaisseau.'));
+  } else p.append(h('div', { class: 'muted small center', style: 'margin-top:6px' }, 'Chaque peinture a sa finition (laque, caméléon, galaxie, or, magma, cristal…) et donne un bonus à ce vaisseau.'));
   return p;
 }
 function modsPanel(sh) {
