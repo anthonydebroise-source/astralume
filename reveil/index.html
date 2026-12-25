@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- connect-src 'self' : la page ne peut rien envoyer vers un autre site. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'">
+<meta name="theme-color" content="#120d1f">
+<title>Réveil Danse</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="ecran-reglages" class="ecran">
+  <h1>Réveil Danse</h1>
+  <p id="avis" class="avis" role="alert" hidden></p>
+  <label class="heure">Je me réveille à<input type="time" id="heure" value="07:00" required></label>
+  <section class="ligne">
+    <div><h2>Musique</h2><p id="nom-musique">Sonnerie intégrée</p></div>
+    <label class="bouton leger">Choisir<input type="file" id="fichier" accept="audio/*,.mp3,.m4a,.aac,.wav"></label>
+  </section>
+  <button id="activer" class="bouton principal">Activer le réveil</button>
+  <div class="essais">
+    <button id="essai-danse" class="bouton leger">Tester la danse</button>
+    <button id="essai-reveil" class="bouton leger">Sonner dans 10 s</button>
+  </div>
+  <details>
+    <summary>Avant de dormir</summary>
+    <ol>
+      <li>Branche le téléphone et monte le volume : la page ne peut pas le faire à ta place.</li>
+      <li>Réglages › Luminosité et affichage › Verrouillage auto › <b>Jamais</b>.</li>
+      <li>Dans Safari, bouton de réglages de la barre d'adresse › Réglages du site web › Appareil photo › <b>Autoriser</b>.</li>
+      <li>Laisse cette page ouverte, écran allumé. Ne verrouille pas le téléphone.</li>
+      <li>Pose-le debout, à 2 ou 3 mètres de l'endroit où tu danseras, avec une lampe à portée de main.</li>
+    </ol>
+    <p>La vidéo est analysée sur le téléphone, image par image. Elle n'est ni enregistrée ni envoyée.</p>
+  </details>
+</main>
+
+<main id="ecran-nuit" class="ecran" hidden>
+  <div id="horloge" class="horloge"></div>
+  <p id="info-nuit"></p>
+  <p id="avis-nuit" class="avis" role="alert" hidden></p>
+  <button id="desactiver" class="bouton discret">Désactiver</button>
+</main>
+
+<main id="ecran-danse" class="ecran" hidden>
+  <div class="scene"><video id="video" playsinline muted></video><canvas id="calque"></canvas></div>
+  <div class="haut"><span id="chrono">0,0</span><span class="sur">/ 10 s</span></div>
+  <div class="bas">
+    <p id="consigne" aria-live="polite">Ouverture de la caméra…</p>
+    <ul id="criteres"><li data-c="bras">Bras levés</li><li data-c="mains">Mains</li><li data-c="jambes">Jambes</li><li data-c="tour">Tour complet</li></ul>
+    <div class="barre"><i id="progres"></i></div>
+    <button id="relancer" class="bouton leger" hidden>Relancer la caméra</button>
+    <button id="secours" class="bouton discret" disabled></button>
+    <button id="quitter" class="bouton discret" hidden>Quitter l'essai</button>
+  </div>
+</main>
+
+<main id="ecran-secours" class="ecran" hidden>
+  <h2>Recopie ce texte pour arrêter le réveil</h2>
+  <p id="texte-secours"></p>
+  <textarea id="copie" rows="7" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Ta copie du texte"></textarea>
+  <p id="etat-copie" aria-live="polite"></p>
+  <button id="retour-danse" class="bouton leger">Finalement, je danse</button>
+</main>
+
+<main id="ecran-reprise" class="ecran" hidden>
+  <h2>La page a été rechargée</h2>
+  <p id="info-reprise"></p>
+  <button id="reprendre" class="bouton principal">Reprendre</button>
+</main>
+
+<main id="ecran-fini" class="ecran" hidden>
+  <h1>Bien dansé !</h1><p id="info-fini">Bonne journée.</p>
+  <button id="fermer" class="bouton principal">Terminer</button>
+</main>
+
+<audio id="son" loop playsinline></audio>
+<script type="module" src="app.js"></script>
+</body>
+</html>
